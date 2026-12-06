@@ -15,6 +15,8 @@ final class InvoiceSource
     public const PLUGIN = 'plugin';
     /** Made with an API key created by hand, such as your own code. */
     public const API_KEY = 'api_key';
+    /** Made for a period of a subscription; $subscriptionId, $periodIndex and $periodAttempt say which. */
+    public const SUBSCRIPTION = 'subscription';
     /** Made before sources were recorded (31 October 2026). */
     public const NOT_RECORDED = 'not_recorded';
 
@@ -23,7 +25,7 @@ final class InvoiceSource
     public const WHMCS = 'whmcs';
 
     public function __construct(
-        /** One of PAYMENT_LINK, PLUGIN, API_KEY, NOT_RECORDED; a kind added by a newer API version is kept as it is. */
+        /** One of PAYMENT_LINK, PLUGIN, API_KEY, SUBSCRIPTION, NOT_RECORDED; a kind added by a newer API version is kept as it is. */
         public readonly string $kind,
         /** The plugin, for PLUGIN. */
         public readonly ?string $platform,
@@ -31,6 +33,12 @@ final class InvoiceSource
         public readonly ?string $apiKeyId,
         /** The key's name, for API_KEY. */
         public readonly ?string $apiKeyName,
+        /** The subscription, for SUBSCRIPTION. */
+        public readonly ?string $subscriptionId = null,
+        /** The billing period, for SUBSCRIPTION. */
+        public readonly ?int $periodIndex = null,
+        /** For SUBSCRIPTION: 1 = the period invoice, 2 = the second invoice made when the first went unpaid. */
+        public readonly ?int $periodAttempt = null,
     ) {}
 
     /** The API sends null for an invoice made before sources were recorded. */
@@ -40,11 +48,15 @@ final class InvoiceSource
             return new self(self::NOT_RECORDED, null, null, null);
         }
         $kind = $f->string('kind');
+        $subscription = $kind === self::SUBSCRIPTION;
         return new self(
             $kind,
             $kind === self::PLUGIN ? $f->string('platform') : null,
             $kind === self::PLUGIN || $kind === self::API_KEY ? $f->string('apiKeyId') : null,
             $kind === self::API_KEY ? $f->string('apiKeyName') : null,
+            $subscription ? $f->string('subscriptionId') : null,
+            $subscription ? $f->int('periodIndex') : null,
+            $subscription ? $f->int('periodAttempt') : null,
         );
     }
 }

@@ -13,6 +13,7 @@ use Stablevoy\Resource\Currencies;
 use Stablevoy\Resource\Invoices;
 use Stablevoy\Resource\Platform;
 use Stablevoy\Resource\Stores;
+use Stablevoy\Resource\Subscriptions;
 use Stablevoy\Resource\UnmatchedTransfers;
 
 /**
@@ -21,7 +22,7 @@ use Stablevoy\Resource\UnmatchedTransfers;
  */
 final class Client
 {
-    public const VERSION = '1.14.0';
+    public const VERSION = '1.15.0';
 
     public function __construct(
         private readonly Invoices $invoices,
@@ -29,6 +30,7 @@ final class Client
         private readonly Platform $platform,
         private readonly UnmatchedTransfers $unmatchedTransfers,
         private readonly Currencies $currencies,
+        private readonly Subscriptions $subscriptions,
     ) {}
 
     /**
@@ -47,7 +49,7 @@ final class Client
 
     public static function fromTransport(Transport $transport): self
     {
-        return new self(new Invoices($transport), new Stores($transport), new Platform($transport), new UnmatchedTransfers($transport), new Currencies($transport));
+        return new self(new Invoices($transport), new Stores($transport), new Platform($transport), new UnmatchedTransfers($transport), new Currencies($transport), new Subscriptions($transport));
     }
 
     public function invoices(): Invoices
@@ -73,5 +75,10 @@ final class Client
     public function currencies(): Currencies
     {
         return $this->currencies;
+    }
+
+    public function subscriptions(): Subscriptions
+    {
+        return $this->subscriptions;
     }
 }

@@ -95,6 +95,70 @@ $created->invoice->pricing;        // InvoicePricing: currency, amount, exponent
 
 The buyer pays USDC or USDT for `amountUsdCents`; the rate is kept with the invoice and sent in every webhook. `pricing` is null on an invoice priced in USD. `$stablevoy->currencies()->list()` gives the supported currencies with their exponent and the market rate (ECB reference rates, checked against Coinbase); `$stablevoy->currencies()->forStore($storeId)` adds the store's own fixed rates, set in the dashboard, and `effective`, the rate an invoice would use now. With no usable rate the API refuses the invoice with `ApiException::EXCHANGE_RATE_UNAVAILABLE`.
 
+To check a cart total against the store's invoice range before creating the invoice, convert it the way the API does:
+
+```php
+$eur = null;
+foreach ($stablevoy->currencies()->forStore($storeId) as $currency) {
+    if ($currency->code === 'EUR') {
+        $eur = $currency;
+    }
+}
+$cents = $eur?->estimateUsdCents(4999);
+if ($cents === null || !$store->invoiceRange->contains($cents)) {
+    // No usable rate now, or outside the amounts the store accepts: hide the payment method for this order.
+}
+```
+
+`estimateUsdCents()` uses exact integer math (no bcmath or gmp needed) and rounds up to the cent, so at the rate in `effective` it gives the API's amount exactly; it returns null when `effective` is null. The API still converts the real price when it creates the invoice, and the rate may have moved by then.
+
+## Subscriptions
+
+A subscription bills a fixed price every period by invoice: when a period starts the API creates its invoice and sends `subscription.invoice_created`, and your shop sends the buyer the payment link. Nothing is taken from the buyer's wallet on its own. The price is in USD cents or, as for invoices, in another currency (`CreateSubscription::inCurrency()`), converted when each period invoice is created.
+
+```php
+use Stablevoy\Checkout\CheckoutLink;
+use Stablevoy\Model\CreateSubscription;
+use Stablevoy\Model\SubscriptionInterval;
+
+$created = $stablevoy->subscriptions()->create(
+    new CreateSubscription(1999, SubscriptionInterval::MONTH, externalReference: 'customer-77-gold'),
+    'customer-77-gold',
+);
+if ($created->invoice !== null) {
+    // A subscription that starts now carries its first invoice, which gets no subscription.invoice_created event.
+    $link = (new CheckoutLink())->for($created->invoice, $anchor);
+}
+```
+
+Also `intervalCount` (every 2 weeks), `startsAt` (a later start, up to a year ahead; the first invoice then comes with the event), `endsAfter` (a number of periods) or `endsAt`, `paymentWindowMinutes` (how long each period invoice stays payable, shorter than one period) and `returnUrl`. Read one with `$stablevoy->subscriptions()->get($id)`, which gives the subscription and its last 24 `periods` with their invoices, or walk them with `$stablevoy->subscriptions()->all(new SubscriptionFilter($status, $externalReference, $createdFrom))`.
+
+When a period goes unpaid (its invoice expired, or no invoice could be made within 24 hours) the subscription becomes `past_due` and the API makes a second invoice for that period. Paid in time, it is `active` again; otherwise it is cancelled with `cancelReason` `payment_failed`. The events all carry `$event->subscription`:
+
+- `subscription.invoice_created` and `subscription.past_due`: the period invoice in `$event->invoice` and its `$event->checkoutUrl`; build the link with `(new CheckoutLink())->forEvent($event, $anchor)`. A `past_due` whose invoice could not be made has `$event->invoice` null and the reason in `$event->failure`.
+- `subscription.invoice_failed`: the invoice of a period could not be made; `$event->failure` has the `reason`, `message`, `nextAttemptAt` and `givesUpAt`.
+- `subscription.recovered` (paid while past due), `subscription.cancelled` and `subscription.ended` (the last period is over).
+
+```php
+use Stablevoy\Model\SubscriptionEventType;
+
+if (in_array($event->type, [SubscriptionEventType::INVOICE_CREATED, SubscriptionEventType::PAST_DUE], true) && $event->invoice !== null) {
+    $link = (new CheckoutLink())->forEvent($event, $anchor);
+    // Send $link->url to the customer $event->subscription?->externalReference.
+}
+```
+
+Payments of period invoices come as the usual `invoice.*` events; their `$invoice->source` has `kind` `subscription`, the `subscriptionId`, `periodIndex` and `periodAttempt` (1, or 2 for the past-due invoice).
+
+Cancelling needs an explicit choice, there is no default:
+
+```php
+$stablevoy->subscriptions()->cancel($id, atPeriodEnd: true);  // no further period; the current invoice can still be paid
+$stablevoy->subscriptions()->cancel($id, atPeriodEnd: false); // now, with its open invoices
+```
+
+The API refuses with these codes in `ApiException::$errorCode`: `subscription_not_cancellable` (already cancelled or ended), `invalid_interval`, `invalid_subscription_start`, `invalid_subscription_end`, `invalid_payment_window`, `invalid_price` and `subscriptions_unavailable_with_plugin` (the store is connected to a WooCommerce, Easy Digital Downloads or WHMCS plugin, which does not handle subscriptions yet: use a separate store whose webhooks go to your own code).
+
 ## Cancel an unpaid invoice
 
 When the order is cancelled before the buyer pays, cancel its invoice. The payment page then tells the buyer not to pay, and the webhook `invoice.cancelled` is sent. Cancelling it again returns it unchanged.
@@ -207,7 +271,7 @@ $stablevoy->stores()->revokeCurrentKey();
 
 ## Verify webhooks
 
-Stablevoy posts an event to your webhook URL when an invoice is paid, overpaid, underpaid, expired, paid late or put on hold. One more, `invoice.payment_flagged`, comes when a later transfer to an invoice that is already paid is flagged by sanctions screening: the invoice keeps its paid status, so this event is not a new payment; the flagged transfer is in `$event->data['payment']`. Another, `store.payout_attention`, comes when the EVM payout wallet this store uses (its own or the account's) becomes unconfirmed and again when it is fine: it carries no invoice, `$event->data['payout']` has the new `status`, its `source` (`store` or `account`), the `blockedNetworks` and a `dashboardUrl`; read `$stablevoy->stores()->current()` again for the current state. Two more carry no invoice either: `api_key.leaked` when GitHub found an API key of the store in public code (the key is already revoked: connect again or create a new key) and `webhook_secret.leaked` for the webhook signing secret (rotate it in the dashboard). Check the signature before you trust it, using the signing secret shown when you set the webhook in the dashboard. Pass the raw body, not decoded JSON.
+Stablevoy posts an event to your webhook URL when an invoice is paid, overpaid, underpaid, expired, paid late or put on hold. One more, `invoice.payment_flagged`, comes when a later transfer to an invoice that is already paid is flagged by sanctions screening: the invoice keeps its paid status, so this event is not a new payment; the flagged transfer is in `$event->data['payment']`. Another, `store.payout_attention`, comes when the EVM payout wallet this store uses (its own or the account's) becomes unconfirmed and again when it is fine: it carries no invoice, `$event->data['payout']` has the new `status`, its `source` (`store` or `account`), the `blockedNetworks` and a `dashboardUrl`; read `$stablevoy->stores()->current()` again for the current state. Two more carry no invoice either: `api_key.leaked` when GitHub found an API key of the store in public code (the key is already revoked: connect again or create a new key) and `webhook_secret.leaked` for the webhook signing secret (rotate it in the dashboard). The `subscription.*` events are described under [Subscriptions](#subscriptions). Check the signature before you trust it, using the signing secret shown when you set the webhook in the dashboard. Pass the raw body, not decoded JSON.
 
 ```php
 use Stablevoy\Exception\SignatureException;

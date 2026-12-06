@@ -164,6 +164,7 @@ final class InvoicesTest extends ApiTestCase
             array_merge($example, ['source' => ['kind' => 'plugin', 'platform' => 'woocommerce', 'apiKeyId' => 'k1']]),
             array_merge($example, ['source' => ['kind' => 'api_key', 'apiKeyId' => 'k2', 'apiKeyName' => 'own code']]),
             array_merge($example, ['source' => ['kind' => 'payment_link']]),
+            array_merge($example, ['source' => ['kind' => 'subscription', 'subscriptionId' => 's1', 'periodIndex' => 3, 'periodAttempt' => 2]]),
             array_merge($example, ['source' => null]),
         ], 'nextCursor' => null]));
 
@@ -176,6 +177,7 @@ final class InvoicesTest extends ApiTestCase
                 new InvoiceSource(InvoiceSource::PLUGIN, 'woocommerce', 'k1', null),
                 new InvoiceSource(InvoiceSource::API_KEY, null, 'k2', 'own code'),
                 new InvoiceSource(InvoiceSource::PAYMENT_LINK, null, null, null),
+                new InvoiceSource(InvoiceSource::SUBSCRIPTION, null, null, null, 's1', 3, 2),
                 new InvoiceSource(InvoiceSource::NOT_RECORDED, null, null, null),
             ],
             array_map(static fn($i) => $i->source, $page->items),

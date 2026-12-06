@@ -14,14 +14,14 @@
         "php": ">=8.1",
         "ext-curl": "*",
         "ext-json": "*",
-        "php-http/discovery": "^1.20",
+        "php-http/discovery": "^1.21",
         "psr/http-client": "^1.0.3",
         "psr/http-factory": "^1.1"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
-        "guzzlehttp/guzzle": "^7.10 || ^8.3",
-        "nyholm/psr7": "^1.8.2",
+        "guzzlehttp/guzzle": "^7.10 || ^8.6.2",
+        "nyholm/psr7": "^1.8.3",
         "phpstan/phpstan": "^2.3",
         "phpstan/phpstan-phpunit": "^2.1",
         "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0 || ^13.0"

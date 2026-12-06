@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.15.0
+
+- Subscriptions billed by invoice: `subscriptions()->create(CreateSubscription, $idempotencyKey)` returns the subscription and, when it starts now, its first invoice with the `checkoutUrl`; `subscriptions()->get($id)` gives a `SubscriptionDetail` with the last 24 periods and their invoices; `list()` and `all()` filter by status, external reference and created day (`SubscriptionFilter`); `cancel($id, $atPeriodEnd)` cancels at the end of the period or now, with no default. The price is `amountUsdCents` or, with `CreateSubscription::inCurrency()`, an amount and currency, as for invoices.
+- `SubscriptionStatus`, `SubscriptionInterval`, `SubscriptionCancelReason`, `SubscriptionPeriodStatus` and `SubscriptionEventType` hold the known values; `SubscriptionEventType::isSubscriptionEvent($type)`.
+- `WebhookEvent` reads the six `subscription.*` events: `$subscription`, the period invoice in `$invoice` with `$checkoutUrl` (on `invoice_created` and `past_due`) and `$failure` (on `invoice_failed`, and on a `past_due` whose invoice could not be made). `invoice.*` events read as before and have these fields null.
+- `(new CheckoutLink())->forEvent($event, $anchor)`: the anchored payment link of the period invoice of an event, with the same checks as `for()`.
+- `InvoiceSource` of a period invoice: kind `InvoiceSource::SUBSCRIPTION`, with `$subscriptionId`, `$periodIndex` and `$periodAttempt` (null for other kinds); `InvoiceFilter` takes `source: InvoiceSource::SUBSCRIPTION`.
+- `Currency::estimateUsdCents($amount)`: an amount in another currency as US cents at the rate in `$effective`, rounded up with exact integer math as the API rounds it (no bcmath or gmp needed); null when the currency has no usable rate.
+- `Client` takes `Subscriptions` as a sixth constructor argument; `Client::create()`, `Client::fromPsr()` and `Client::fromTransport()` are unchanged.
+- The bundled OpenAPI snapshot is refreshed with the subscription routes, events and error codes.
+- php-http/discovery 1.21.0 (the only runtime dependency updated); dev dependencies nyholm/psr7 1.8.3, guzzle 8.6.2 with guzzlehttp/promises 3.2.0 and guzzlehttp/psr7 3.6.0, php-cs-fixer 3.95.33.
+- Needs the API with subscriptions (December 2026).
+
 ## 1.14.0
 
 - Payout wallets in payment links: `PayoutAnchor` (the EVM and Tron wallets your shop confirmed) and `CheckoutLink::for($created, $anchor)`, which returns an `AnchoredLink`: the payment link built from the site and the invoice id with `#payout=...`, and the networks whose wallet the anchor does not name. The Stablevoy payment page then refuses every other wallet, even one a compromised server would name. With no network left it throws `PayoutMismatchException`; a `checkoutUrl` on another site is refused.

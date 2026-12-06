@@ -33,4 +33,21 @@ final class Currency
             $effective === null ? null : CurrencyRate::fromFields($effective),
         );
     }
+
+    /**
+     * An amount in this currency's smallest unit as US cents, rounded up as the API rounds it when it creates an invoice, at
+     * the rate an invoice created now would use ($effective). Exact integer math, so the result is the API's to the cent.
+     * Use it to check a cart total against the store's invoice range before creating the invoice; the API still converts
+     * the real price at creation. Returns null when the currency has no usable rate right now ($effective null): an invoice
+     * in it would be refused with exchange_rate_unavailable.
+     *
+     * @param int $amount in the smallest unit, 0 or more: 4999 is 49.99 EUR
+     */
+    public function estimateUsdCents(int $amount): ?int
+    {
+        if ($amount < 0) {
+            throw new \InvalidArgumentException('amount must be a whole number of the smallest unit of the currency, 0 or more, for example 4999 for 49.99 EUR');
+        }
+        return $this->effective === null ? null : UsdCentsEstimate::of($this->code, $this->exponent, $this->effective->usdPerUnit, $amount);
+    }
 }

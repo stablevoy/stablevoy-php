@@ -26,25 +26,7 @@ final class CreateInvoice
         /** ISO 4217 code such as 'EUR'. Goes with $amount. */
         public readonly ?string $currency = null,
     ) {
-        if ($amountUsdCents !== null) {
-            if ($amount !== null || $currency !== null) {
-                throw new \InvalidArgumentException('Give amountUsdCents, or amount with currency, not both');
-            }
-            if ($amountUsdCents < 1) {
-                throw new \InvalidArgumentException('amountUsdCents must be a positive number of US cents, for example 1999 for $19.99');
-            }
-            return;
-        }
-        if ($amount === null || $currency === null) {
-            throw new \InvalidArgumentException('Give amountUsdCents, or amount with currency');
-        }
-        if ($amount < 1) {
-            throw new \InvalidArgumentException('amount must be a positive number of the smallest unit of the currency, for example 4999 for 49.99 EUR');
-        }
-        // The list of currencies is the API's (Currencies::list()); here only the shape of an ISO 4217 code.
-        if (preg_match('/^[A-Z]{3}$/', $currency) !== 1) {
-            throw new \InvalidArgumentException('currency must be an ISO 4217 code in capitals, such as EUR');
-        }
+        PriceBody::of($amountUsdCents, $amount, $currency);
     }
 
     /** A price in your own currency: $amount in its smallest unit (4999 is 49.99 EUR) and the ISO 4217 $currency. */
@@ -58,7 +40,7 @@ final class CreateInvoice
      */
     public function toArray(): array
     {
-        $body = $this->amountUsdCents !== null ? ['amountUsdCents' => $this->amountUsdCents] : ['amount' => (int) $this->amount, 'currency' => (string) $this->currency];
+        $body = PriceBody::of($this->amountUsdCents, $this->amount, $this->currency);
         if ($this->externalReference !== null) {
             $body['externalReference'] = $this->externalReference;
         }

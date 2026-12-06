@@ -15,7 +15,7 @@ final class InvoiceFilter
     public function __construct(
         /** See InvoiceStatus. */
         public readonly ?string $status = null,
-        /** InvoiceSource::PAYMENT_LINK, WOOCOMMERCE, EDD, WHMCS, API_KEY or NOT_RECORDED. */
+        /** InvoiceSource::PAYMENT_LINK, WOOCOMMERCE, EDD, WHMCS, API_KEY, SUBSCRIPTION or NOT_RECORDED. */
         public readonly ?string $source = null,
         public readonly ?string $createdFrom = null,
         public readonly ?string $createdTo = null,
@@ -27,24 +27,11 @@ final class InvoiceFilter
             }
         }
         if ($search !== null) {
-            $length = self::utf16Length($search);
+            $length = Utf16::length($search);
             if ($length === null || $length < 1 || $length > 200) {
                 throw new \InvalidArgumentException('search must be 1 to 200 characters of UTF-8 text');
             }
         }
-    }
-
-    /**
-     * The length the API checks: UTF-16 units, as JavaScript counts them, so a character outside the basic plane (an
-     * emoji) counts twice. Null for a string that is not UTF-8.
-     */
-    private static function utf16Length(string $text): ?int
-    {
-        $characters = preg_match_all('/./su', $text);
-        if ($characters === false) {
-            return null;
-        }
-        return $characters + (int) preg_match_all('/[\x{10000}-\x{10FFFF}]/u', $text);
     }
 
     /**
