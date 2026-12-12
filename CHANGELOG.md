@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.16.0
+
+- Refunds: `refunds()->create($invoiceId, CreateRefund, $idempotencyKey)` asks for a full or partial refund (`amount` with `currency`, `network`, `token`, `refundAddress`, `reason`, all optional) and returns a `CreatedRefund` with the refund and the buyer's `refundUrl` (null when the wallet was passed); `refunds()->list($invoiceId)` gives `InvoiceRefunds` with what is left to refund per network and token; `get($id)`, `cancel($id)` and `newLink($id)`. The input is checked before any request.
+- `RefundStatus` and `RefundEventType` hold the known values; `RefundEventType::isRefundEvent($type)`. `WebhookEvent` reads `refund.address_provided`, `refund.completed` and `refund.cancelled`: `$refund`, with `$invoice` null. Other events have `$refund` null.
+- `Invoice::$refundedAmount` (a list of `RefundedAmount`, per network and token, in base units) and `Invoice::$fullyRefunded`, null when the API does not send them.
+- CSV exports: `exports()->transactions($createdFrom, $createdTo)` and `exports()->invoices($createdFrom, $createdTo, $status, $source)` return the file as a string without the byte order mark. `Transport` gains `getText($path, $query)`; a custom `Transport` implementation must add it.
+- `Limits::$fileVerifiedMaxInvoiceUsdCents` and `Limits::$dnsVerifiedMaxInvoiceUsdCents`: the per-invoice caps of a store with a verified website domain.
+- `Client` takes `Refunds` and `Exports` as its seventh and eighth constructor arguments; `Client::create()`, `Client::fromPsr()` and `Client::fromTransport()` are unchanged.
+- The bundled OpenAPI snapshot is refreshed with the refund and export routes.
+- Dev dependencies updated: phpstan 2.4.0, phpstan-phpunit 2.1.10, phpunit 12.5.48. Not taken: guzzle 8.7.0 and phpstan-phpunit 2.1.11 (released less than 3 days ago). Runtime dependencies unchanged.
+- Needs the API with refunds and exports (December 2026).
+
 ## 1.15.0
 
 - Subscriptions billed by invoice: `subscriptions()->create(CreateSubscription, $idempotencyKey)` returns the subscription and, when it starts now, its first invoice with the `checkoutUrl`; `subscriptions()->get($id)` gives a `SubscriptionDetail` with the last 24 periods and their invoices; `list()` and `all()` filter by status, external reference and created day (`SubscriptionFilter`); `cancel($id, $atPeriodEnd)` cancels at the end of the period or now, with no default. The price is `amountUsdCents` or, with `CreateSubscription::inCurrency()`, an amount and currency, as for invoices.

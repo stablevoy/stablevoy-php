@@ -22,6 +22,13 @@ interface Transport
      */
     public function post(string $path, array $body, ?string $idempotencyKey = null): array;
 
+    /**
+     * A read whose answer is a text file (CSV), returned as sent.
+     *
+     * @param array<string, string|int> $query
+     */
+    public function getText(string $path, array $query = []): string;
+
     /** A call that answers 204 without a body. Deleting twice does no harm, so it is retried like a read. */
     public function delete(string $path): void;
 }

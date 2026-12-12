@@ -10,8 +10,10 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Stablevoy\Http\Transport;
 use Stablevoy\Http\TransportFactory;
 use Stablevoy\Resource\Currencies;
+use Stablevoy\Resource\Exports;
 use Stablevoy\Resource\Invoices;
 use Stablevoy\Resource\Platform;
+use Stablevoy\Resource\Refunds;
 use Stablevoy\Resource\Stores;
 use Stablevoy\Resource\Subscriptions;
 use Stablevoy\Resource\UnmatchedTransfers;
@@ -22,7 +24,7 @@ use Stablevoy\Resource\UnmatchedTransfers;
  */
 final class Client
 {
-    public const VERSION = '1.15.0';
+    public const VERSION = '1.16.0';
 
     public function __construct(
         private readonly Invoices $invoices,
@@ -31,6 +33,8 @@ final class Client
         private readonly UnmatchedTransfers $unmatchedTransfers,
         private readonly Currencies $currencies,
         private readonly Subscriptions $subscriptions,
+        private readonly Refunds $refunds,
+        private readonly Exports $exports,
     ) {}
 
     /**
@@ -49,7 +53,7 @@ final class Client
 
     public static function fromTransport(Transport $transport): self
     {
-        return new self(new Invoices($transport), new Stores($transport), new Platform($transport), new UnmatchedTransfers($transport), new Currencies($transport), new Subscriptions($transport));
+        return new self(new Invoices($transport), new Stores($transport), new Platform($transport), new UnmatchedTransfers($transport), new Currencies($transport), new Subscriptions($transport), new Refunds($transport), new Exports($transport));
     }
 
     public function invoices(): Invoices
@@ -80,5 +84,15 @@ final class Client
     public function subscriptions(): Subscriptions
     {
         return $this->subscriptions;
+    }
+
+    public function refunds(): Refunds
+    {
+        return $this->refunds;
+    }
+
+    public function exports(): Exports
+    {
+        return $this->exports;
     }
 }

@@ -180,6 +180,42 @@ Money that still arrives after a cancel reaches your payout wallet as always and
 
 A store can have up to 1,000 invoices awaiting payment at once; over that `create()` fails with `ApiException::OPEN_INVOICE_LIMIT_REACHED`, so cancel the ones you no longer need. `$stablevoy->platform()->limits()` gives this and the other per-store limits.
 
+## Refund a payment
+
+Refund an invoice in full or in part. Stablevoy never holds the money, so a refund is a request: the buyer names a wallet on a refund page (or you pass one you already know), and you send the stablecoins from your payout wallet. Stablevoy sees the transfer on chain and marks the refund completed.
+
+```php
+use Stablevoy\Model\CreateRefund;
+use Stablevoy\Model\RefundStatus;
+
+// The idempotency key makes a retried request return the same refund instead of a second one.
+$created = $stablevoy->refunds()->create($invoiceId, new CreateRefund('12.50', 'EUR', reason: 'Out of stock'), "order-$orderId-refund-1");
+// Send refundUrl to the buyer. It is shown only in this answer: null when you passed refundAddress
+// and on a repeated request with the same key (make a new one with refunds()->newLink()).
+$link = $created->refundUrl;
+$waiting = $created->refund->status === RefundStatus::AWAITING_ADDRESS;
+```
+
+With no request the whole confirmed amount is refunded. The amount is a decimal string and goes with its currency; `network`, `token` and `refundAddress` pick the payment and the wallet when you know them.
+
+`refunds()->list($invoiceId)` gives the refunds of an invoice and, per network and token, what is still left to refund. `refunds()->get($id)` reads one, `refunds()->cancel($id)` withdraws one whose transfer was not seen yet, so the amount can be refunded again, and `refunds()->newLink($id)` makes a new buyer link when the old one was lost. An invoice also carries `$refundedAmount` and `$fullyRefunded`.
+
+The webhooks `refund.address_provided`, `refund.completed` and `refund.cancelled` carry the refund in `$event->refund`; `$event->invoice` is null for them, read it with `invoices()->get($event->refund->invoiceId)` when you need it. `RefundEventType::isRefundEvent($event->type)` tells them apart.
+
+## Export to CSV
+
+Download the transactions or the invoices of a period of UTC days (both ends included, at most 366 days) as CSV for accounting:
+
+```php
+$csv = $stablevoy->exports()->transactions('2026-11-01', '2026-11-30');
+// The string has no byte order mark; add one so Excel opens the file as UTF-8.
+file_put_contents('stablevoy-2026-11.csv', "\xEF\xBB\xBF" . $csv);
+
+$paid = $stablevoy->exports()->invoices('2026-11-01', '2026-11-30', status: 'paid');
+```
+
+The transactions file has one row per confirmed payment and per completed refund, with fees and transaction hashes. The invoices file has one row per invoice and takes the same `status` and `source` filters as `invoices()->list()`.
+
 ## Totals for a period
 
 Count the invoices of a period and add up what they brought, instead of walking the list. Pass a ready-made period or your own UTC days; one request covers at most 92 days, so ask for a year in four parts.

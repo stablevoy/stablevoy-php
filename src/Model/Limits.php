@@ -10,6 +10,10 @@ final class Limits
     public function __construct(
         public readonly int $minInvoiceUsdCents,
         public readonly int $maxInvoiceUsdCents,
+        /** Cap per invoice of a store whose website domain is verified by a file. */
+        public readonly int $fileVerifiedMaxInvoiceUsdCents,
+        /** Cap per invoice of a store whose domain is verified by a DNS TXT record. */
+        public readonly int $dnsVerifiedMaxInvoiceUsdCents,
         /** The lifetime of an invoice when neither the request nor the store names one. */
         public readonly int $defaultInvoiceLifetimeMinutes,
         /** The bounds of expiresInMinutes and of a store's payment window. */
@@ -27,6 +31,8 @@ final class Limits
         return new self(
             $f->int('minInvoiceUsdCents'),
             $f->int('maxInvoiceUsdCents'),
+            $f->int('fileVerifiedMaxInvoiceUsdCents'),
+            $f->int('dnsVerifiedMaxInvoiceUsdCents'),
             $f->int('defaultInvoiceLifetimeMinutes'),
             $f->int('minInvoiceLifetimeMinutes'),
             $f->int('maxInvoiceLifetimeMinutes'),

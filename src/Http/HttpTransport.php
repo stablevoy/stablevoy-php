@@ -46,8 +46,12 @@ final class HttpTransport implements Transport
 
     public function get(string $path, array $query = []): array
     {
-        $url = $this->baseUrl . $path . ($query === [] ? '' : '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986));
-        return $this->decode($this->send($this->requests->createRequest('GET', $url), true));
+        return $this->decode($this->send($this->requests->createRequest('GET', $this->url($path, $query)), true));
+    }
+
+    public function getText(string $path, array $query = []): string
+    {
+        return (string) $this->send($this->requests->createRequest('GET', $this->url($path, $query))->withHeader('Accept', 'text/csv'), true)->getBody();
     }
 
     public function delete(string $path): void
@@ -69,9 +73,10 @@ final class HttpTransport implements Transport
     /** The first successful answer, or the exception of the last failed attempt. */
     private function send(RequestInterface $request, bool $retryable): ResponseInterface
     {
-        $request = $request
-            ->withHeader('Accept', 'application/json')
-            ->withHeader('User-Agent', $this->userAgent);
+        if (!$request->hasHeader('Accept')) {
+            $request = $request->withHeader('Accept', 'application/json');
+        }
+        $request = $request->withHeader('User-Agent', $this->userAgent);
         if ($this->apiKey !== null) {
             $request = $request->withHeader('Authorization', 'Bearer ' . $this->apiKey);
         }
@@ -99,6 +104,14 @@ final class HttpTransport implements Transport
             }
             $this->sleeper->sleep($wait);
         }
+    }
+
+    /**
+     * @param array<string, string|int> $query
+     */
+    private function url(string $path, array $query): string
+    {
+        return $this->baseUrl . $path . ($query === [] ? '' : '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986));
     }
 
     /**

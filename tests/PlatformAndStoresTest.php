@@ -84,7 +84,7 @@ final class PlatformAndStoresTest extends ApiTestCase
         $example = OpenApi::example('GET', '/v1/store', 200);
         $range = $this->client(self::json(200, $example))->stores()->current()->invoiceRange;
         self::assertSame(500, $range->minUsdCents);
-        self::assertSame(100_000, $range->maxUsdCents);
+        self::assertSame(1_000_000, $range->maxUsdCents);
         $raised = $this->client(self::json(200, ['invoiceRange' => ['minUsdCents' => 500, 'maxUsdCents' => 20_000_000]] + $example))->stores()->current()->invoiceRange;
         self::assertTrue($raised->contains(15_000_000));
         self::assertTrue($raised->contains(500));
@@ -167,6 +167,7 @@ final class PlatformAndStoresTest extends ApiTestCase
         $example = OpenApi::example('GET', '/v1/limits', 200);
         $limits = $this->client(self::json(200, $example))->platform()->limits();
         self::assertSame([$example['defaultInvoiceLifetimeMinutes'], $example['minInvoiceLifetimeMinutes'], $example['maxInvoiceLifetimeMinutes']], [$limits->defaultInvoiceLifetimeMinutes, $limits->minInvoiceLifetimeMinutes, $limits->maxInvoiceLifetimeMinutes]);
+        self::assertSame([$example['fileVerifiedMaxInvoiceUsdCents'], $example['dnsVerifiedMaxInvoiceUsdCents']], [$limits->fileVerifiedMaxInvoiceUsdCents, $limits->dnsVerifiedMaxInvoiceUsdCents]);
     }
 
     public function testRefusesAStoreWithoutTheEvmPayoutFields(): void

@@ -22,7 +22,7 @@
         "friendsofphp/php-cs-fixer": "^3.95",
         "guzzlehttp/guzzle": "^7.10 || ^8.6.2",
         "nyholm/psr7": "^1.8.3",
-        "phpstan/phpstan": "^2.3",
+        "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-phpunit": "^2.1",
         "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0 || ^13.0"
     },
