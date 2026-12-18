@@ -22,6 +22,10 @@ final class InvoiceSummary
         /** The money that counts for them (confirmed and screened clear), in millionths of a dollar, as a string. */
         public readonly string $receivedUsdMicros,
         public readonly array $byNetwork,
+        /** How much less than the amount due the paid invoices were accepted with under the store's underpayment tolerance, in millionths of a dollar, as a string. */
+        public readonly string $shortfallUsdMicros,
+        /** How many paid invoices were accepted short. */
+        public readonly int $shortfallInvoiceCount,
     ) {}
 
     public static function fromFields(Fields $f): self
@@ -41,6 +45,8 @@ final class InvoiceSummary
             $f->int('invoicedUsdCents'),
             $f->string('receivedUsdMicros'),
             $byNetwork,
+            $f->string('shortfallUsdMicros'),
+            $f->int('shortfallInvoiceCount'),
         );
     }
 }

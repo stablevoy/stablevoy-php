@@ -25,12 +25,32 @@ final class SummaryAndUnmatchedTest extends ApiTestCase
         self::assertSame($invoices['byStatus'], $summary->invoicesByStatus);
         self::assertSame($example['invoicedUsdCents'], $summary->invoicedUsdCents);
         self::assertSame($example['receivedUsdMicros'], $summary->receivedUsdMicros);
+        self::assertSame([$example['shortfallUsdMicros'], $example['shortfallInvoiceCount']], [$summary->shortfallUsdMicros, $summary->shortfallInvoiceCount]);
         $byNetwork = $example['byNetwork'];
         self::assertIsArray($byNetwork);
         self::assertCount(count($byNetwork), $summary->byNetwork);
         $first = $byNetwork[0];
         self::assertIsArray($first);
         self::assertSame([$first['network'], $first['token'], $first['payments'], $first['receivedUsdMicros']], [$summary->byNetwork[0]->network, $summary->byNetwork[0]->token, $summary->byNetwork[0]->payments, $summary->byNetwork[0]->receivedUsdMicros]);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function shortfallFields(): iterable
+    {
+        yield 'amount' => ['shortfallUsdMicros'];
+        yield 'count' => ['shortfallInvoiceCount'];
+    }
+
+    #[DataProvider('shortfallFields')]
+    public function testRefusesAnAnswerWithoutTheShortfallTotals(string $field): void
+    {
+        $without = OpenApi::example('GET', '/v1/invoices/summary', 200);
+        unset($without[$field]);
+        $this->expectException(UnexpectedResponseException::class);
+        $this->expectExceptionMessage("summary.{$field} is missing");
+        $this->client(self::json(200, $without))->invoices()->summary(period: SummaryPeriod::THIS_MONTH);
     }
 
     public function testAsksForOwnDays(): void

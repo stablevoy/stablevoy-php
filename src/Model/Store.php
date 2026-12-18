@@ -55,8 +55,8 @@ final class Store
         public readonly ?WebhookHealth $webhookHealth,
         /** The amounts an invoice of this store may have now; offer the payment method only inside it. */
         public readonly InvoiceRange $invoiceRange,
-        /** How much less than the amount due new EVM invoices accept. Null from an API older than December 2026. */
-        public readonly ?UnderpaymentTolerance $underpaymentTolerance = null,
+        /** How much less than the amount due new EVM invoices accept; set only in the dashboard. Tron invoices always need the exact amount. */
+        public readonly UnderpaymentTolerance $underpaymentTolerance,
     ) {}
 
     /**
@@ -103,7 +103,7 @@ final class Store
             $f->nullableDate('archivedAt'),
             self::webhookHealth($f->nullableObject('webhookHealth')),
             InvoiceRange::fromFields($f->object('invoiceRange')),
-            array_key_exists('underpaymentTolerance', $f->raw()) ? UnderpaymentTolerance::fromFields($f->object('underpaymentTolerance')) : null,
+            UnderpaymentTolerance::fromFields($f->object('underpaymentTolerance')),
         );
     }
 

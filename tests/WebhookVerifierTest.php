@@ -73,6 +73,14 @@ final class WebhookVerifierTest extends TestCase
         self::assertNull($verifier->verify($old['body'], $old['header'])->invoice?->source);
     }
 
+    public function testAcceptsAStoredInvoiceEventCreatedBeforeTheUnderpaymentToleranceWithoutTheShortfall(): void
+    {
+        [$old] = $this->vectors['cases'];
+        $invoice = (new Verifier($this->vectors['secret'], 300, new FixedClock($old['timestamp'])))->verify($old['body'], $old['header'])->invoice;
+        self::assertNotNull($invoice);
+        self::assertNull($invoice->shortfallUsdCents);
+    }
+
     /**
      * @return iterable<string, array{string, string, string}>
      */

@@ -94,14 +94,20 @@ final class PlatformAndStoresTest extends ApiTestCase
         self::assertFalse($raised->contains(20_000_001));
     }
 
-    public function testReadsTheUnderpaymentToleranceAndNullFromAnOlderApi(): void
+    public function testReadsTheUnderpaymentTolerance(): void
     {
         $example = OpenApi::example('GET', '/v1/store', 200);
         $tolerance = $this->client(self::json(200, ['underpaymentTolerance' => ['percentBps' => 100, 'maxUsdCents' => 500, 'capPercentBps' => 1000, 'capUsdCents' => 1000]] + $example))->stores()->current()->underpaymentTolerance;
         self::assertEquals(new UnderpaymentTolerance(100, 500, 1000, 1000), $tolerance);
-        $older = $example;
-        unset($older['underpaymentTolerance']);
-        self::assertNull($this->client(self::json(200, $older))->stores()->current()->underpaymentTolerance);
+    }
+
+    public function testRefusesAStoreWithoutTheUnderpaymentTolerance(): void
+    {
+        $without = OpenApi::example('GET', '/v1/store', 200);
+        unset($without['underpaymentTolerance']);
+        $this->expectException(UnexpectedResponseException::class);
+        $this->expectExceptionMessage('store.underpaymentTolerance is missing');
+        $this->client(self::json(200, $without))->stores()->current();
     }
 
     public function testRefusesAnIncompleteUnderpaymentTolerance(): void

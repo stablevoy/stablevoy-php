@@ -40,7 +40,8 @@ final class Invoice
         public readonly ?bool $fullyRefunded = null,
         /**
          * How much less than the amount due a paid invoice was accepted with under the store's underpayment tolerance, in
-         * US cents rounded up; 0 when it was paid in full or is not paid. Null on invoices and events from before December 2026.
+         * US cents rounded up; 0 when it was paid in full or is not paid. Always in API answers; null only in webhook events created before
+         * the underpayment tolerance (a stored event can be redelivered from the dashboard at any time).
          */
         public readonly ?int $shortfallUsdCents = null,
     ) {}
