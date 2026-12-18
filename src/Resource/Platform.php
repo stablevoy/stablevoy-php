@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Stablevoy\Resource;
 
-use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Http\Transport;
 use Stablevoy\Model\Fields;
 use Stablevoy\Model\Limits;
@@ -31,10 +30,6 @@ final class Platform
      */
     public function networks(): array
     {
-        $data = $this->transport->get('/v1/networks');
-        if (!array_is_list($data)) {
-            throw new UnexpectedResponseException('networks is not a list');
-        }
-        return array_map(static fn(mixed $item, int $i): Network => Network::fromFields(Fields::of($item, "networks[$i]")), $data, array_keys($data));
+        return Fields::listOf($this->transport->get('/v1/networks'), 'networks', Network::fromFields(...));
     }
 }

@@ -7,6 +7,7 @@ namespace Stablevoy\Tests;
 use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Model\PayoutSources;
 use Stablevoy\Model\Store;
+use Stablevoy\Model\UnderpaymentTolerance;
 use Stablevoy\Model\WebhookHealth;
 use Stablevoy\Tests\Support\ApiTestCase;
 use Stablevoy\Tests\Support\OpenApi;
@@ -91,6 +92,23 @@ final class PlatformAndStoresTest extends ApiTestCase
         self::assertTrue($raised->contains(20_000_000));
         self::assertFalse($raised->contains(499));
         self::assertFalse($raised->contains(20_000_001));
+    }
+
+    public function testReadsTheUnderpaymentToleranceAndNullFromAnOlderApi(): void
+    {
+        $example = OpenApi::example('GET', '/v1/store', 200);
+        $tolerance = $this->client(self::json(200, ['underpaymentTolerance' => ['percentBps' => 100, 'maxUsdCents' => 500, 'capPercentBps' => 1000, 'capUsdCents' => 1000]] + $example))->stores()->current()->underpaymentTolerance;
+        self::assertEquals(new UnderpaymentTolerance(100, 500, 1000, 1000), $tolerance);
+        $older = $example;
+        unset($older['underpaymentTolerance']);
+        self::assertNull($this->client(self::json(200, $older))->stores()->current()->underpaymentTolerance);
+    }
+
+    public function testRefusesAnIncompleteUnderpaymentTolerance(): void
+    {
+        $example = OpenApi::example('GET', '/v1/store', 200);
+        $this->expectException(UnexpectedResponseException::class);
+        $this->client(self::json(200, ['underpaymentTolerance' => ['percentBps' => 100]] + $example))->stores()->current();
     }
 
     public function testRefusesAStoreWithoutAnInvoiceRange(): void

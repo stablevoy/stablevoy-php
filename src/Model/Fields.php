@@ -117,9 +117,36 @@ final class Fields
         return $value;
     }
 
+    /**
+     * Each item of a decoded JSON list of objects, parsed with $parse; the items are named $path[0], $path[1], ... in errors.
+     *
+     * @template T
+     * @param callable(self): T $parse
+     * @return list<T>
+     */
+    public static function listOf(mixed $value, string $path, callable $parse): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new UnexpectedResponseException(sprintf('%s is not a list', $path));
+        }
+        return array_map(static fn(mixed $item, int $i): mixed => $parse(self::of($item, "{$path}[$i]")), $value, array_keys($value));
+    }
+
+    /**
+     * Each item of the list of objects under $key, parsed with $parse.
+     *
+     * @template T
+     * @param callable(self): T $parse
+     * @return list<T>
+     */
+    public function objects(string $key, callable $parse): array
+    {
+        return self::listOf($this->list($key), $this->path($key), $parse);
+    }
+
     public function object(string $key): self
     {
-        return self::of($this->value($key), $this->path . '.' . $key);
+        return self::of($this->value($key), $this->path($key));
     }
 
     /** An object or null; the key itself must be there. */
@@ -144,7 +171,7 @@ final class Fields
     private function value(string $key): mixed
     {
         if (!array_key_exists($key, $this->data)) {
-            throw new UnexpectedResponseException(sprintf('%s.%s is missing', $this->path, $key));
+            throw new UnexpectedResponseException(sprintf('%s is missing', $this->path($key)));
         }
         return $this->data[$key];
     }
@@ -160,6 +187,6 @@ final class Fields
 
     private function wrong(string $key, string $expected): UnexpectedResponseException
     {
-        return new UnexpectedResponseException(sprintf('%s.%s is not %s', $this->path, $key, $expected));
+        return new UnexpectedResponseException(sprintf('%s is not %s', $this->path($key), $expected));
     }
 }

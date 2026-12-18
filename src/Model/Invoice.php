@@ -38,6 +38,11 @@ final class Invoice
         public readonly ?array $refundedAmount = null,
         /** True when completed refunds cover every confirmed payment in full. A refund never changes the invoice status. Null like $refundedAmount. */
         public readonly ?bool $fullyRefunded = null,
+        /**
+         * How much less than the amount due a paid invoice was accepted with under the store's underpayment tolerance, in
+         * US cents rounded up; 0 when it was paid in full or is not paid. Null on invoices and events from before December 2026.
+         */
+        public readonly ?int $shortfallUsdCents = null,
     ) {}
 
     public static function fromFields(Fields $f): self
@@ -55,30 +60,14 @@ final class Invoice
             $f->nullableDate('paidAt'),
             $f->nullableString('holdReason'),
             $f->date('createdAt'),
-            array_map(
-                static fn(mixed $item, int $i): DepositAddress => DepositAddress::fromFields(Fields::of($item, $f->path('depositAddresses') . "[$i]")),
-                $f->list('depositAddresses'),
-                array_keys($f->list('depositAddresses')),
-            ),
-            array_map(
-                static fn(mixed $item, int $i): Payment => Payment::fromFields(Fields::of($item, $f->path('payments') . "[$i]")),
-                $f->list('payments'),
-                array_keys($f->list('payments')),
-            ),
+            $f->objects('depositAddresses', DepositAddress::fromFields(...)),
+            $f->objects('payments', Payment::fromFields(...)),
             array_key_exists('source', $f->raw()) ? InvoiceSource::fromNullableFields($f->raw()['source'] === null ? null : $f->object('source')) : null,
             array_key_exists('pricing', $f->raw()) && $f->raw()['pricing'] !== null ? InvoicePricing::fromFields($f->object('pricing')) : null,
-            array_key_exists('refundedAmount', $f->raw()) ? self::refundedAmount($f) : null,
+            array_key_exists('refundedAmount', $f->raw()) ? $f->objects('refundedAmount', RefundedAmount::fromFields(...)) : null,
             array_key_exists('fullyRefunded', $f->raw()) ? $f->bool('fullyRefunded') : null,
+            array_key_exists('shortfallUsdCents', $f->raw()) ? $f->int('shortfallUsdCents') : null,
         );
-    }
-
-    /**
-     * @return list<RefundedAmount>
-     */
-    private static function refundedAmount(Fields $f): array
-    {
-        $items = $f->list('refundedAmount');
-        return array_map(static fn(mixed $item, int $i): RefundedAmount => RefundedAmount::fromFields(Fields::of($item, $f->path('refundedAmount') . "[$i]")), $items, array_keys($items));
     }
 
     /** True once the order can be fulfilled (paid, overpaid or paid late). */

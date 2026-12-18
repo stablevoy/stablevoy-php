@@ -26,6 +26,9 @@ final class FieldsTest extends TestCase
         yield 'list' => [['a' => ['k' => 1]], static fn(Fields $f): mixed => $f->list('a'), 'x.a is not a list'];
         yield 'strings' => [['a' => [1]], static fn(Fields $f): mixed => $f->strings('a'), 'x.a is not a list of strings'];
         yield 'object' => [['a' => [1, 2]], static fn(Fields $f): mixed => $f->object('a'), 'x.a is not a JSON object'];
+        yield 'objects' => [['a' => ['k' => 1]], static fn(Fields $f): mixed => $f->objects('a', static fn(Fields $i): int => $i->int('k')), 'x.a is not a list'];
+        yield 'objects item' => [['a' => [['k' => 1], 2]], static fn(Fields $f): mixed => $f->objects('a', static fn(Fields $i): int => $i->int('k')), 'x.a[1] is not a JSON object'];
+        yield 'objects item field' => [['a' => [['k' => 'z']]], static fn(Fields $f): mixed => $f->objects('a', static fn(Fields $i): int => $i->int('k')), 'x.a[0].k is not an integer'];
     }
 
     /**
@@ -47,6 +50,20 @@ final class FieldsTest extends TestCase
         self::assertNull($f->nullableInt('i'));
         self::assertNull($f->nullableDate('d'));
         self::assertSame('2026-10-25', $f->nullableDate('e')?->format('Y-m-d'));
+    }
+
+    public function testParsesEachObjectOfAList(): void
+    {
+        self::assertSame([1, 2], Fields::of(['a' => [['k' => 1], ['k' => 2]]], 'x')->objects('a', static fn(Fields $i): int => $i->int('k')));
+        self::assertSame([], Fields::listOf([], 'top', static fn(Fields $i): int => $i->int('k')));
+        self::assertSame([3], Fields::listOf([['k' => 3]], 'top', static fn(Fields $i): int => $i->int('k')));
+    }
+
+    public function testRefusesATopLevelAnswerThatIsNotAList(): void
+    {
+        $this->expectException(UnexpectedResponseException::class);
+        $this->expectExceptionMessage('top is not a list');
+        Fields::listOf(['k' => 1], 'top', static fn(Fields $i): int => $i->int('k'));
     }
 
     public function testRefusesAListWhereAnObjectBelongs(): void

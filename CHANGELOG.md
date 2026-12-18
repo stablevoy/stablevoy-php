@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.0
+
+- `Invoice::$shortfallUsdCents`: how much less than the amount due a paid invoice was accepted with under the store's underpayment tolerance, in US cents rounded up; 0 when it was paid in full or is not paid; null when the API does not send it. Read in webhook events too.
+- `Store::$underpaymentTolerance` (`UnderpaymentTolerance`: `$percentBps`, `$maxUsdCents`, `$capPercentBps`, `$capUsdCents`): how much less than the amount due new EVM invoices of the store accept, the smaller of the two applying; null from an older API. Read only; it is set in the dashboard with a wallet signature. Tron invoices always need the exact amount.
+- The bundled OpenAPI snapshot is refreshed with the underpayment tolerance.
+- Internal: one `Fields` helper reads every list of objects in an answer (the nested lists and the networks, currencies and unmatched transfers answers); error messages and the public API are unchanged.
+- Dev dependencies updated: guzzle 8.8.1 with psr7 3.6.2 (security fix GHSA-jxpx-53gf-mvvw, taken before the usual 3 days), phpstan-phpunit 2.1.11. Not taken: phpunit 12.5.50 (released less than 3 days ago). Runtime dependencies unchanged.
+
 ## 1.16.0
 
 - Refunds: `refunds()->create($invoiceId, CreateRefund, $idempotencyKey)` asks for a full or partial refund (`amount` with `currency`, `network`, `token`, `refundAddress`, `reason`, all optional) and returns a `CreatedRefund` with the refund and the buyer's `refundUrl` (null when the wallet was passed); `refunds()->list($invoiceId)` gives `InvoiceRefunds` with what is left to refund per network and token; `get($id)`, `cancel($id)` and `newLink($id)`. The input is checked before any request.

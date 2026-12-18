@@ -18,11 +18,9 @@ final class InvoiceRefunds
 
     public static function fromFields(Fields $f): self
     {
-        $refunds = $f->list('refunds');
-        $refundable = $f->list('refundable');
         return new self(
-            array_map(static fn(mixed $item, int $i): Refund => Refund::fromFields(Fields::of($item, $f->path('refunds') . "[$i]")), $refunds, array_keys($refunds)),
-            array_map(static fn(mixed $item, int $i): RefundableAmount => RefundableAmount::fromFields(Fields::of($item, $f->path('refundable') . "[$i]")), $refundable, array_keys($refundable)),
+            $f->objects('refunds', Refund::fromFields(...)),
+            $f->objects('refundable', RefundableAmount::fromFields(...)),
         );
     }
 }

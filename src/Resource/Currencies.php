@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Stablevoy\Resource;
 
-use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Http\Transport;
 use Stablevoy\Model\Currency;
 use Stablevoy\Model\Fields;
@@ -47,9 +46,6 @@ final class Currencies
      */
     private static function parse(array $data): array
     {
-        if (!array_is_list($data)) {
-            throw new UnexpectedResponseException('currencies is not a list');
-        }
-        return array_map(static fn(mixed $item, int $i): Currency => Currency::fromFields(Fields::of($item, "currencies[$i]")), $data, array_keys($data));
+        return Fields::listOf($data, 'currencies', Currency::fromFields(...));
     }
 }

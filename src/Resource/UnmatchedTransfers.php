@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Stablevoy\Resource;
 
-use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Http\Transport;
 use Stablevoy\Model\Fields;
 use Stablevoy\Model\UnmatchedTransfer;
@@ -21,10 +20,6 @@ final class UnmatchedTransfers
      */
     public function list(): array
     {
-        $data = $this->transport->get('/v1/unmatched-transfers');
-        if (!array_is_list($data)) {
-            throw new UnexpectedResponseException('unmatchedTransfers is not a list');
-        }
-        return array_map(static fn(mixed $item, int $i): UnmatchedTransfer => UnmatchedTransfer::fromFields(Fields::of($item, "unmatchedTransfers[$i]")), $data, array_keys($data));
+        return Fields::listOf($this->transport->get('/v1/unmatched-transfers'), 'unmatchedTransfers', UnmatchedTransfer::fromFields(...));
     }
 }

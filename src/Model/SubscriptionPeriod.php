@@ -25,7 +25,6 @@ final class SubscriptionPeriod
 
     public static function fromFields(Fields $f): self
     {
-        $invoices = $f->list('invoices');
         return new self(
             $f->int('index'),
             $f->date('start'),
@@ -34,7 +33,7 @@ final class SubscriptionPeriod
             $f->nullableString('failureReason'),
             $f->nullableString('failureMessage'),
             $f->int('attempts'),
-            array_map(static fn(mixed $item, int $i): SubscriptionPeriodInvoice => SubscriptionPeriodInvoice::fromFields(Fields::of($item, $f->path('invoices') . "[$i]")), $invoices, array_keys($invoices)),
+            $f->objects('invoices', SubscriptionPeriodInvoice::fromFields(...)),
         );
     }
 }

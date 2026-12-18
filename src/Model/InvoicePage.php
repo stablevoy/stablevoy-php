@@ -17,9 +17,8 @@ final class InvoicePage
 
     public static function fromFields(Fields $f): self
     {
-        $items = $f->list('items');
         return new self(
-            array_map(static fn(mixed $item, int $i): Invoice => Invoice::fromFields(Fields::of($item, $f->path('items') . "[$i]")), $items, array_keys($items)),
+            $f->objects('items', Invoice::fromFields(...)),
             $f->nullableString('nextCursor'),
         );
     }

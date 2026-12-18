@@ -32,11 +32,7 @@ final class InvoiceSummary
         foreach (array_keys($byStatus->raw()) as $status) {
             $counts[(string) $status] = $byStatus->int((string) $status);
         }
-        $byNetwork = array_map(
-            static fn(mixed $item, int $i): NetworkTotal => NetworkTotal::fromFields(Fields::of($item, $f->path('byNetwork') . "[$i]")),
-            $f->list('byNetwork'),
-            array_keys($f->list('byNetwork')),
-        );
+        $byNetwork = $f->objects('byNetwork', NetworkTotal::fromFields(...));
         return new self(
             $f->string('createdFrom'),
             $f->string('createdTo'),

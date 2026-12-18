@@ -17,10 +17,9 @@ final class SubscriptionDetail
 
     public static function fromFields(Fields $f): self
     {
-        $periods = $f->list('periods');
         return new self(
             Subscription::fromFields($f),
-            array_map(static fn(mixed $item, int $i): SubscriptionPeriod => SubscriptionPeriod::fromFields(Fields::of($item, $f->path('periods') . "[$i]")), $periods, array_keys($periods)),
+            $f->objects('periods', SubscriptionPeriod::fromFields(...)),
         );
     }
 }

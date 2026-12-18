@@ -194,6 +194,16 @@ final class InvoicesTest extends ApiTestCase
         self::assertNull($client->invoices()->get('7c3360b5-e8cc-4775-8a13-7324d4f1296e')->source);
     }
 
+    public function testReadsTheShortfallAcceptedUnderTheToleranceAndNullFromAnOlderApi(): void
+    {
+        $example = OpenApi::example('GET', '/v1/invoices/{invoiceId}', 200);
+        $older = $example;
+        unset($older['shortfallUsdCents']);
+        $client = $this->client(self::json(200, ['shortfallUsdCents' => 80] + $example), self::json(200, $older));
+        self::assertSame(80, $client->invoices()->get('7c3360b5-e8cc-4775-8a13-7324d4f1296e')->shortfallUsdCents);
+        self::assertNull($client->invoices()->get('7c3360b5-e8cc-4775-8a13-7324d4f1296e')->shortfallUsdCents);
+    }
+
     public function testRefusesABadFilterBeforeSendingAnything(): void
     {
         $client = $this->client();

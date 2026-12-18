@@ -30,7 +30,6 @@ final class Network
 
     public static function fromFields(Fields $f): self
     {
-        $tokens = $f->list('tokens');
         return new self(
             $f->string('key'),
             $f->string('displayName'),
@@ -40,7 +39,7 @@ final class Network
             $f->string('settlement'),
             $f->nullableString('factoryAddress'),
             $f->nullableString('explorerUrl'),
-            array_map(static fn(mixed $item, int $i): Token => Token::fromFields(Fields::of($item, $f->path('tokens') . "[$i]")), $tokens, array_keys($tokens)),
+            $f->objects('tokens', Token::fromFields(...)),
             $f->nullableString('forwarderImplementation'),
             $f->nullableString('explorerAddressUrl'),
             $f->nullableString('rpcUrl'),

@@ -17,10 +17,6 @@ final class CheckoutTrail
 
     public static function fromFields(Fields $f): self
     {
-        $steps = [];
-        foreach ($f->list('steps') as $i => $item) {
-            $steps[] = CheckoutTrailStep::fromFields(Fields::of($item, $f->path('steps') . "[$i]"));
-        }
-        return new self($f->string('invoiceId'), $steps);
+        return new self($f->string('invoiceId'), $f->objects('steps', CheckoutTrailStep::fromFields(...)));
     }
 }
