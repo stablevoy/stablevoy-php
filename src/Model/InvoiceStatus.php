@@ -26,6 +26,4 @@ final class InvoiceStatus
     {
         return in_array($status, [self::PAID, self::OVERPAID, self::PAID_LATE], true);
     }
-
-    private function __construct() {}
 }

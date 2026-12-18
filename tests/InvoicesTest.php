@@ -34,6 +34,18 @@ final class InvoicesTest extends ApiTestCase
         self::assertSame($example['replayed'], $created->replayed);
     }
 
+    public function testReadsThePaymentsOfAnInvoice(): void
+    {
+        $payment = ['id' => 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', 'network' => 'base', 'amountDueUsdCents' => 1999, 'token' => 'USDC', 'amount' => '19990000', 'txHash' => '0x' . str_repeat('ab', 32), 'status' => 'confirmed', 'screeningStatus' => 'clear', 'detectedAt' => '2026-12-18T10:00:00.000Z'];
+        $invoice = $this->client(self::json(200, ['payments' => [$payment]] + OpenApi::example('GET', '/v1/invoices/{invoiceId}', 200)))->invoices()->get('7c3360b5-e8cc-4775-8a13-7324d4f1296e');
+        self::assertCount(1, $invoice->payments);
+        $read = $invoice->payments[0];
+        self::assertSame(
+            [$payment['id'], 'base', 1999, 'USDC', '19990000', $payment['txHash'], 'confirmed', 'clear', '2026-12-18T10:00:00+00:00'],
+            [$read->id, $read->network, $read->amountDueUsdCents, $read->token, $read->amount, $read->txHash, $read->status, $read->screeningStatus, $read->detectedAt->format(DATE_ATOM)],
+        );
+    }
+
     public function testSendsOnlyTheFieldsThatAreSet(): void
     {
         $client = $this->client(self::json(201, OpenApi::example('POST', '/v1/invoices', 201)));

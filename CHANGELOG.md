@@ -7,6 +7,7 @@
 - `Store::$underpaymentTolerance` (`UnderpaymentTolerance`: `$percentBps`, `$maxUsdCents`, `$capPercentBps`, `$capUsdCents`): how much less than the amount due new EVM invoices of the store accept, the smaller of the two applying. Read only; it is set in the dashboard with a wallet signature. Tron invoices always need the exact amount.
 - The bundled OpenAPI snapshot is refreshed with the underpayment tolerance.
 - Internal: one `Fields` helper reads every list of objects in an answer (the nested lists and the networks, currencies and unmatched transfers answers); error messages and the public API are unchanged.
+- Internal: test coverage is measured in CI and must stay at 100% (`bin/check-coverage`, `composer coverage`); tests added for the payments of an invoice, the system clock and sleeper, a missing PSR-17 factory and an estimate at the integer limit. The unused private constructor of `InvoiceStatus` is removed. Nothing changes for callers.
 - Dev dependencies updated: guzzle 8.8.1 with psr7 3.6.2 (security fix GHSA-jxpx-53gf-mvvw, taken before the usual 3 days), phpstan-phpunit 2.1.11. Not taken: phpunit 12.5.50 (released less than 3 days ago). Runtime dependencies unchanged.
 
 ## 1.16.0

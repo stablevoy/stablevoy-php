@@ -61,6 +61,14 @@ final class CurrencyEstimateTest extends TestCase
         $this->expectNotToPerformAssertions();
     }
 
+    public function testRefusesAResultThatRoundsUpPastTheIntegerRange(): void
+    {
+        // 7094901566811366006 * 1.3 USD / 100 is PHP_INT_MAX cents and a fraction: rounding up would pass the range.
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('amount is too large');
+        self::currency('EUR', 2, '1.3')->estimateUsdCents(7094901566811366006);
+    }
+
     /** @return iterable<string, array{0: string}> */
     public static function badRates(): iterable
     {

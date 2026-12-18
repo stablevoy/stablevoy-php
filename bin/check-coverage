@@ -1,0 +1,50 @@
+#!/usr/bin/env php
+<?php
+
+// Fails unless every statement and method of src/ is covered, from the clover file phpunit wrote.
+// Usage: php bin/check-coverage coverage.xml
+
+declare(strict_types=1);
+
+$path = $argv[1] ?? '';
+if ($path === '' || !is_file($path)) {
+    fwrite(STDERR, "Usage: php bin/check-coverage <clover.xml>; file not found: '{$path}'\n");
+    exit(2);
+}
+
+$dom = new DOMDocument();
+if (!@$dom->load($path, LIBXML_NONET) || $dom->documentElement?->nodeName !== 'coverage') {
+    fwrite(STDERR, "{$path} is not a clover coverage report\n");
+    exit(2);
+}
+
+$missing = 0;
+$files = 0;
+foreach ($dom->getElementsByTagName('file') as $file) {
+    $files++;
+    $lines = [];
+    foreach ($file->getElementsByTagName('line') as $line) {
+        if (in_array($line->getAttribute('type'), ['stmt', 'method'], true) && $line->getAttribute('count') === '0') {
+            $lines[] = (int) $line->getAttribute('num');
+        }
+    }
+    if ($lines === []) {
+        continue;
+    }
+    $lines = array_values(array_unique($lines));
+    sort($lines);
+    $missing += count($lines);
+    // The report holds absolute paths of the machine that ran it (a container mounts the repo elsewhere): shown from src/ on.
+    $name = preg_replace('#^.*?/(src/)#', '$1', $file->getAttribute('name'));
+    fwrite(STDERR, $name . ': ' . implode(', ', $lines) . "\n");
+}
+
+if ($files === 0) {
+    fwrite(STDERR, "{$path} lists no files\n");
+    exit(2);
+}
+if ($missing > 0) {
+    fwrite(STDERR, "Coverage below 100%: {$missing} uncovered lines\n");
+    exit(1);
+}
+echo "Coverage 100% over {$files} files\n";

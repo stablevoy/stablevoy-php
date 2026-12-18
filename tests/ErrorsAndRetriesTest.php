@@ -68,6 +68,17 @@ final class ErrorsAndRetriesTest extends ApiTestCase
         }
     }
 
+    public function testReadsIssuesThatAreNotAListAsNone(): void
+    {
+        $problem = self::problem(400, 'validation_failed', 'Invalid body') + ['issues' => 'amountUsdCents'];
+        try {
+            $this->client(self::json(400, $problem))->invoices()->create(new CreateInvoice(1));
+            self::fail('no exception');
+        } catch (ValidationException $e) {
+            self::assertSame([], $e->issues);
+        }
+    }
+
     public function testGivesTheLimitAnAmountWasRefusedFor(): void
     {
         $refused = self::problem(422, 'amount_above_store_limit', 'The amount is above the store limit.') + ['limitUsdCents' => 50000];

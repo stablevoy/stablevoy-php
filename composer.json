@@ -46,6 +46,10 @@
         "test": "phpunit",
         "analyse": "phpstan analyse",
         "cs": "php-cs-fixer fix --dry-run --diff",
+        "coverage": [
+            "phpunit --coverage-clover=coverage.xml",
+            "@php bin/check-coverage coverage.xml"
+        ],
         "check": ["@cs", "@analyse", "@test"]
     }
 }
