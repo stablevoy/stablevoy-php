@@ -7,7 +7,7 @@ namespace Stablevoy\Checkout;
 use Stablevoy\Exception\PayoutMismatchException;
 use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Model\CreatedInvoice;
-use Stablevoy\Model\Invoice;
+use Stablevoy\Model\InvoiceFields;
 use Stablevoy\Webhook\WebhookEvent;
 
 /**
@@ -45,7 +45,7 @@ final class CheckoutLink
         return $this->build($event->invoice, $event->checkoutUrl, $anchor);
     }
 
-    private function build(Invoice $invoice, string $checkoutUrl, PayoutAnchor $anchor): AnchoredLink
+    private function build(InvoiceFields $invoice, string $checkoutUrl, PayoutAnchor $anchor): AnchoredLink
     {
         if (!str_starts_with($checkoutUrl, $this->siteUrl . '/')) {
             throw new UnexpectedResponseException("The payment link of the answer is not on {$this->siteUrl}; refusing to send the buyer there");

@@ -24,7 +24,7 @@ use Stablevoy\Resource\UnmatchedTransfers;
  */
 final class Client
 {
-    public const VERSION = '1.17.0';
+    public const VERSION = '2.0.0';
 
     public function __construct(
         private readonly Invoices $invoices,
@@ -41,14 +41,14 @@ final class Client
      * Talks over ext-curl; every attempt is limited to $timeoutSeconds (30 by default, at most 600) from connecting to
      * the last byte. Finds installed PSR-17 factories for the messages and fails loudly when there are none.
      */
-    public static function create(string $apiKey, ClientOptions $options = new ClientOptions(), float $timeoutSeconds = 30.0): self
+    public static function create(string $apiKey, ?ClientOptions $options = null, float $timeoutSeconds = 30.0): self
     {
-        return self::fromTransport(TransportFactory::overCurl($apiKey, $options, $timeoutSeconds));
+        return self::fromTransport(TransportFactory::overCurl($apiKey, $options ?? ClientOptions::standard(), $timeoutSeconds));
     }
 
-    public static function fromPsr(string $apiKey, ClientInterface $http, RequestFactoryInterface $requests, StreamFactoryInterface $streams, ClientOptions $options = new ClientOptions()): self
+    public static function fromPsr(string $apiKey, ClientInterface $http, RequestFactoryInterface $requests, StreamFactoryInterface $streams, ?ClientOptions $options = null): self
     {
-        return self::fromTransport(TransportFactory::overPsr($apiKey, $http, $requests, $streams, $options));
+        return self::fromTransport(TransportFactory::overPsr($apiKey, $http, $requests, $streams, $options ?? ClientOptions::standard()));
     }
 
     public static function fromTransport(Transport $transport): self

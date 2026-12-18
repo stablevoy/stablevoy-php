@@ -55,7 +55,7 @@ use Stablevoy\Model\InvoiceSource;
 
 $filter = new InvoiceFilter(source: InvoiceSource::PAYMENT_LINK, createdFrom: '2026-11-01', createdTo: '2026-11-30');
 foreach ($stablevoy->invoices()->all(filter: $filter) as $invoice) {
-    echo $invoice->id, ' ', $invoice->source?->kind, PHP_EOL;
+    echo $invoice->id, ' ', $invoice->source->kind, PHP_EOL;
 }
 ```
 
@@ -315,7 +315,7 @@ Stablevoy posts an event to your webhook URL when an invoice is paid, overpaid, 
 use Stablevoy\Exception\SignatureException;
 use Stablevoy\Webhook\Verifier;
 
-$verifier = new Verifier($_ENV['STABLEVOY_WEBHOOK_SECRET']);
+$verifier = Verifier::create($_ENV['STABLEVOY_WEBHOOK_SECRET']);
 
 try {
     $event = $verifier->verify(file_get_contents('php://input'), $_SERVER['HTTP_X_STABLEVOY_SIGNATURE'] ?? '');
@@ -368,7 +368,7 @@ Reads, and creates that carry an idempotency key, are retried on rate limits, ma
 use Stablevoy\ClientOptions;
 use Stablevoy\Http\RetryPolicy;
 
-$stablevoy = Client::create($apiKey, new ClientOptions(retries: new RetryPolicy(maxRetries: 3, maxWaitSeconds: 30)));
+$stablevoy = Client::create($apiKey, ClientOptions::standard(retries: new RetryPolicy(maxRetries: 3, maxWaitSeconds: 30)));
 ```
 
 ## Timeout
@@ -376,7 +376,7 @@ $stablevoy = Client::create($apiKey, new ClientOptions(retries: new RetryPolicy(
 Every attempt is limited to 30 seconds, from connecting to the last byte of the answer, so a server that does not answer cannot hang your checkout. A timed-out attempt is retried where a repeat is safe, otherwise it is a `TransportException`. Set another limit, up to 600 seconds, as the third argument:
 
 ```php
-$stablevoy = Client::create($apiKey, new ClientOptions(), timeoutSeconds: 10);
+$stablevoy = Client::create($apiKey, timeoutSeconds: 10);
 ```
 
 ## Your own HTTP client

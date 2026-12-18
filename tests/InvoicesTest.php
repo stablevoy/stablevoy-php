@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Stablevoy\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Stablevoy\Exception\ApiException;
+use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Model\CreateInvoice;
 use Stablevoy\Model\InvoiceFilter;
 use Stablevoy\Model\InvoiceSource;
@@ -196,14 +198,28 @@ final class InvoicesTest extends ApiTestCase
         );
     }
 
-    public function testReadsTheSourceOfASingleInvoiceAndNoneFromAnOlderApi(): void
+    public function testReadsTheSourceOfASingleInvoice(): void
     {
-        $example = OpenApi::example('GET', '/v1/invoices/{invoiceId}', 200);
-        $older = $example;
-        unset($older['source']);
-        $client = $this->client(self::json(200, $example), self::json(200, $older));
-        self::assertSame(InvoiceSource::PLUGIN, $client->invoices()->get('7c3360b5-e8cc-4775-8a13-7324d4f1296e')->source?->kind);
-        self::assertNull($client->invoices()->get('7c3360b5-e8cc-4775-8a13-7324d4f1296e')->source);
+        $client = $this->client(self::json(200, OpenApi::example('GET', '/v1/invoices/{invoiceId}', 200)));
+        self::assertSame(InvoiceSource::PLUGIN, $client->invoices()->get('7c3360b5-e8cc-4775-8a13-7324d4f1296e')->source->kind);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function lateInvoiceFields(): iterable
+    {
+        foreach (['pricing', 'source', 'refundedAmount', 'fullyRefunded', 'shortfallUsdCents'] as $key) {
+            yield $key => [$key];
+        }
+    }
+
+    #[DataProvider('lateInvoiceFields')]
+    public function testRefusesAnInvoiceAnswerWithoutAFieldTheApiAlwaysSends(string $key): void
+    {
+        $answer = OpenApi::example('GET', '/v1/invoices/{invoiceId}', 200);
+        unset($answer[$key]);
+        $this->expectException(UnexpectedResponseException::class);
+        $this->expectExceptionMessage("invoice.{$key} is missing");
+        $this->client(self::json(200, $answer))->invoices()->get('7c3360b5-e8cc-4775-8a13-7324d4f1296e');
     }
 
     public function testReadsTheShortfallAcceptedUnderTheTolerance(): void

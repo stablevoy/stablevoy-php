@@ -151,17 +151,11 @@ final class RefundsTest extends ApiTestCase
         $this->client(self::json(200, $answer))->refunds()->get(self::REFUND_ID);
     }
 
-    public function testReadsTheRefundFieldsOfAnInvoiceAndLeavesThemNullOnAnOlderAnswer(): void
+    public function testReadsTheRefundFieldsOfAnInvoice(): void
     {
-        $older = OpenApi::example('GET', '/v1/invoices/{invoiceId}', 200);
-        unset($older['refundedAmount'], $older['fullyRefunded']);
-        $invoice = ['refundedAmount' => [['network' => 'base', 'token' => self::USDC, 'amount' => '5000000']], 'fullyRefunded' => false] + $older;
-        $client = $this->client(self::json(200, $invoice), self::json(200, $older));
-        $read = $client->invoices()->get(self::INVOICE_ID);
+        $invoice = ['refundedAmount' => [['network' => 'base', 'token' => self::USDC, 'amount' => '5000000']], 'fullyRefunded' => false] + OpenApi::example('GET', '/v1/invoices/{invoiceId}', 200);
+        $read = $this->client(self::json(200, $invoice))->invoices()->get(self::INVOICE_ID);
         self::assertSame(['base', self::USDC, '5000000'], [$read->refundedAmount[0]->network ?? null, $read->refundedAmount[0]->token ?? null, $read->refundedAmount[0]->amount ?? null]);
         self::assertFalse($read->fullyRefunded);
-        $old = $client->invoices()->get(self::INVOICE_ID);
-        self::assertNull($old->refundedAmount);
-        self::assertNull($old->fullyRefunded);
     }
 }

@@ -7,6 +7,7 @@ namespace Stablevoy\Tests;
 use PHPUnit\Framework\TestCase;
 use Stablevoy\Exception\SignatureException;
 use Stablevoy\Tests\Support\FixedClock;
+use Stablevoy\Tests\Support\OpenApi;
 use Stablevoy\Webhook\Verifier;
 
 /** The vectors in tests/Fixtures/webhook-vectors.json were signed by the API's own TypeScript signer. */
@@ -73,12 +74,21 @@ final class WebhookVerifierTest extends TestCase
         self::assertNull($verifier->verify($old['body'], $old['header'])->invoice?->source);
     }
 
-    public function testAcceptsAStoredInvoiceEventCreatedBeforeTheUnderpaymentToleranceWithoutTheShortfall(): void
+    public function testAcceptsAStoredInvoiceEventRecordedBeforeTheLateInvoiceFieldsWithoutThem(): void
     {
         [$old] = $this->vectors['cases'];
         $invoice = (new Verifier($this->vectors['secret'], 300, new FixedClock($old['timestamp'])))->verify($old['body'], $old['header'])->invoice;
         self::assertNotNull($invoice);
-        self::assertNull($invoice->shortfallUsdCents);
+        self::assertSame([null, null, null, null, null], [$invoice->source, $invoice->pricing, $invoice->refundedAmount, $invoice->fullyRefunded, $invoice->shortfallUsdCents]);
+    }
+
+    public function testReadsEveryLateInvoiceFieldAnEventCarries(): void
+    {
+        $invoice = ['shortfallUsdCents' => 80, 'fullyRefunded' => true] + OpenApi::example('GET', '/v1/invoices/{invoiceId}', 200);
+        $body = json_encode(['id' => 'e2a5c1d4-3b6f-4e8a-9c7d-1f2e3a4b5c6d', 'type' => 'invoice.paid', 'createdAt' => '2026-12-18T10:00:00.000Z', 'data' => ['invoice' => $invoice]], JSON_THROW_ON_ERROR);
+        $read = (new Verifier($this->vectors['secret'], 300, new FixedClock(1000)))->verify($body, 't=1000,v1=' . hash_hmac('sha256', '1000.' . $body, $this->vectors['secret']))->invoice;
+        self::assertNotNull($read);
+        self::assertSame(['plugin', null, [], true, 80], [$read->source?->kind, $read->pricing, $read->refundedAmount, $read->fullyRefunded, $read->shortfallUsdCents]);
     }
 
     /**
@@ -129,12 +139,36 @@ final class WebhookVerifierTest extends TestCase
     public function testNeedsASecretAndAPositiveTolerance(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        new Verifier('');
+        new Verifier('', 300, new FixedClock(0));
     }
 
     public function testNeedsAPositiveTolerance(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        new Verifier('whsec_x', 0);
+        new Verifier('whsec_x', 0, new FixedClock(0));
+    }
+
+    public function testCreateChecksTheSecretToo(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        Verifier::create('');
+    }
+
+    public function testCreateUsesTheSystemClockSoAnOldVectorIsRefused(): void
+    {
+        $paid = $this->vectors['cases'][0];
+        $this->expectExceptionMessage('too old');
+        Verifier::create($this->vectors['secret'])->verify($paid['body'], $paid['header']);
+    }
+
+    public function testCreateTakes300SecondsByDefaultAndTheToleranceItIsGiven(): void
+    {
+        $paid = $this->vectors['cases'][0];
+        $sign = fn(int $at): string => 't=' . $at . ',v1=' . hash_hmac('sha256', $at . '.' . $paid['body'], $this->vectors['secret']);
+        $tenMinutesAgo = $sign(time() - 600);
+        self::assertSame('invoice.paid', Verifier::create($this->vectors['secret'], 900)->verify($paid['body'], $tenMinutesAgo)->type);
+        self::assertSame('invoice.paid', Verifier::create($this->vectors['secret'])->verify($paid['body'], $sign(time() - 60))->type);
+        $this->expectExceptionMessage('too old');
+        Verifier::create($this->vectors['secret'])->verify($paid['body'], $tenMinutesAgo);
     }
 }

@@ -27,13 +27,9 @@ final class CurrenciesTest extends ApiTestCase
         self::assertSame('2026-11-19T15:00:00+00:00', $p->rateAt->format(DATE_ATOM));
     }
 
-    public function testReadsAUsdInvoiceAndAnOldPayloadWithoutPricing(): void
+    public function testReadsAUsdInvoiceWithPricingNull(): void
     {
-        $usd = OpenApi::example('GET', '/v1/invoices/{invoiceId}', 200);
-        $old = $usd;
-        unset($old['pricing']);
-        $client = $this->client(self::json(200, $usd), self::json(200, $old));
-        self::assertNull($client->invoices()->get(self::STORE)->pricing);
+        $client = $this->client(self::json(200, OpenApi::example('GET', '/v1/invoices/{invoiceId}', 200)));
         self::assertNull($client->invoices()->get(self::STORE)->pricing);
     }
 

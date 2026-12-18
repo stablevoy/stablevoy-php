@@ -19,11 +19,12 @@ final class Verifier
     /**
      * @param string $secret the webhook signing secret of the store (svwhsec_...; older whsec_... secrets keep working)
      * @param int $toleranceSeconds how old a signature may be, against replays
+     * @param Clock $clock the time to compare the signature with; Verifier::create() passes the system clock
      */
     public function __construct(
         private readonly string $secret,
-        private readonly int $toleranceSeconds = 300,
-        private readonly Clock $clock = new SystemClock(),
+        private readonly int $toleranceSeconds,
+        private readonly Clock $clock,
     ) {
         if ($secret === '') {
             throw new \InvalidArgumentException('The webhook signing secret is empty. It is shown once when you set the webhook URL in the dashboard.');
@@ -31,6 +32,12 @@ final class Verifier
         if ($toleranceSeconds < 1) {
             throw new \InvalidArgumentException('toleranceSeconds must be at least 1');
         }
+    }
+
+    /** The verifier for a server: the system clock, signatures up to $toleranceSeconds (300 by default) old. */
+    public static function create(string $secret, int $toleranceSeconds = 300): self
+    {
+        return new self($secret, $toleranceSeconds, new SystemClock());
     }
 
     public function verify(string $rawBody, string $signatureHeader): WebhookEvent

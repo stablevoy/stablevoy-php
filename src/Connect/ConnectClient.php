@@ -22,15 +22,15 @@ final class ConnectClient
     public function __construct(private readonly Transport $transport) {}
 
     /** Over ext-curl, like Client::create(). */
-    public static function create(ClientOptions $options = new ClientOptions(), float $timeoutSeconds = 30.0): self
+    public static function create(?ClientOptions $options = null, float $timeoutSeconds = 30.0): self
     {
-        return new self(TransportFactory::overCurl(null, $options, $timeoutSeconds));
+        return new self(TransportFactory::overCurl(null, $options ?? ClientOptions::standard(), $timeoutSeconds));
     }
 
     /** Over your own PSR-18 client, like Client::fromPsr(). */
-    public static function fromPsr(ClientInterface $http, RequestFactoryInterface $requests, StreamFactoryInterface $streams, ClientOptions $options = new ClientOptions()): self
+    public static function fromPsr(ClientInterface $http, RequestFactoryInterface $requests, StreamFactoryInterface $streams, ?ClientOptions $options = null): self
     {
-        return new self(TransportFactory::overPsr(null, $http, $requests, $streams, $options));
+        return new self(TransportFactory::overPsr(null, $http, $requests, $streams, $options ?? ClientOptions::standard()));
     }
 
     /**

@@ -14,6 +14,7 @@ use Stablevoy\Exception\MaintenanceException;
 use Stablevoy\Exception\TransportException;
 use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Exception\ValidationException;
+use Stablevoy\Http\RetryPolicy;
 use Stablevoy\Tests\Support\ApiTestCase;
 use Stablevoy\Tests\Support\FakeHttpClient;
 use Stablevoy\Tests\Support\FakeNetworkException;
@@ -27,7 +28,7 @@ final class ConnectAndRevokeTest extends ApiTestCase
         $this->http = new FakeHttpClient(...$answers);
         $this->sleeper = new RecordingSleeper();
         $factory = new Psr17Factory();
-        return ConnectClient::fromPsr($this->http, $factory, $factory, new ClientOptions(sleeper: $this->sleeper));
+        return ConnectClient::fromPsr($this->http, $factory, $factory, new ClientOptions(ClientOptions::API_URL, new RetryPolicy(), $this->sleeper, null));
     }
 
     /**
@@ -112,13 +113,13 @@ final class ConnectAndRevokeTest extends ApiTestCase
     {
         $factory = new Psr17Factory();
         $this->expectException(\InvalidArgumentException::class);
-        ConnectClient::fromPsr(new FakeHttpClient(), $factory, $factory, new ClientOptions(baseUrl: 'http://api.stablevoy.com'));
+        ConnectClient::fromPsr(new FakeHttpClient(), $factory, $factory, ClientOptions::standard('http://api.stablevoy.com'));
     }
 
     public function testBuildsOverCurlWithTheSameBaseUrlCheck(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        ConnectClient::create(new ClientOptions(baseUrl: 'http://api.stablevoy.com'));
+        ConnectClient::create(ClientOptions::standard('http://api.stablevoy.com'));
     }
 
     public function testRevokesTheKeyOfTheClient(): void

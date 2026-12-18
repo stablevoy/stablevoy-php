@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Stablevoy\Webhook;
 
+use Stablevoy\Model\EventInvoice;
 use Stablevoy\Model\Fields;
-use Stablevoy\Model\Invoice;
 use Stablevoy\Model\Refund;
 use Stablevoy\Model\RefundEventType;
 use Stablevoy\Model\Subscription;
@@ -41,7 +41,7 @@ final class WebhookEvent
         public readonly string $type,
         public readonly \DateTimeImmutable $createdAt,
         /** The invoice of an invoice.* event, or the period invoice of subscription.invoice_created and subscription.past_due; null otherwise. */
-        public readonly ?Invoice $invoice,
+        public readonly ?EventInvoice $invoice,
         public readonly array $data,
         /** The subscription of a subscription.* event, null for other types. */
         public readonly ?Subscription $subscription = null,
@@ -67,7 +67,7 @@ final class WebhookEvent
             $f->string('id'),
             $type,
             $f->date('createdAt'),
-            str_starts_with($type, 'invoice.') ? Invoice::fromFields($data->object('invoice')) : null,
+            str_starts_with($type, 'invoice.') ? EventInvoice::fromFields($data->object('invoice')) : null,
             $data->raw(),
         );
     }
@@ -79,7 +79,7 @@ final class WebhookEvent
             $f->string('id'),
             $type,
             $f->date('createdAt'),
-            $invoice === null ? null : Invoice::fromFields($invoice),
+            $invoice === null ? null : EventInvoice::fromFields($invoice),
             $data->raw(),
             Subscription::fromFields($data->object('subscription')),
             $invoice?->string('checkoutUrl'),

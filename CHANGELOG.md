@@ -1,6 +1,15 @@
 # Changelog
 
-## 1.17.0
+## 2.0.0
+
+Breaking:
+
+- `Invoice` from the API is complete: `$source` (`InvoiceSource`), `$pricing` (`?InvoicePricing`, null when priced in US dollars), `$refundedAmount`, `$fullyRefunded` and `$shortfallUsdCents` are always set and their constructor parameters are required. An answer without one of them is refused with `UnexpectedResponseException` naming the field, like every other required field. Upgrade: drop the `?->` and `?? ...` you used on these properties of invoices read with `Invoices::create()`, `get()`, `list()`, `all()` and `cancel()`; code that builds `new Invoice(...)` by hand passes the five values.
+- `WebhookEvent::$invoice` is an `EventInvoice`: the same invoice with these five properties nullable, because a webhook event is stored when it happens and can be redelivered from the dashboard at any time, and an event recorded before a field existed does not carry it. `Invoice` and `EventInvoice` share the abstract `InvoiceFields` (the common properties and `isPaid()`). Upgrade: code that reads `$event->invoice` keeps its null checks for these properties; a parameter typed `Invoice` that receives `$event->invoice` takes `EventInvoice`, or `InvoiceFields` when it receives both.
+- `ClientOptions`: the constructor takes `($baseUrl, $retries, $sleeper, $userAgentSuffix)`, all required; `ClientOptions::standard($baseUrl = ClientOptions::API_URL, ?RetryPolicy $retries = null, ?string $userAgentSuffix = null)` gives the options for a server. `Client::create()`, `Client::fromPsr()`, `ConnectClient::create()` and `ConnectClient::fromPsr()` take `?ClientOptions $options = null` and use `ClientOptions::standard()` when it is left out, so `Client::create($apiKey)` is unchanged. Upgrade: `new ClientOptions(baseUrl: ..., retries: ..., userAgentSuffix: ...)` becomes `ClientOptions::standard(...)` with the same named arguments; `new ClientOptions()` is left out.
+- `Webhook\Verifier`: the constructor takes `($secret, $toleranceSeconds, $clock)`, all required; `Verifier::create($secret, $toleranceSeconds = 300)` gives the verifier with the system clock. Upgrade: `new Verifier($secret)` becomes `Verifier::create($secret)`, `new Verifier($secret, 600)` becomes `Verifier::create($secret, 600)`; a test with its own clock calls the constructor.
+
+Also in this release:
 
 - `Invoice::$shortfallUsdCents`: how much less than the amount due a paid invoice was accepted with under the store's underpayment tolerance, in US cents rounded up; 0 when it was paid in full or is not paid. Read in webhook events too; null only in webhook events created before the underpayment tolerance (a stored event can be redelivered at any time).
 - `InvoiceSummary::$shortfallUsdMicros` and `$shortfallInvoiceCount`: the shortfall the paid invoices of the range were accepted with under the underpayment tolerance, in millionths of a dollar as a string, and how many of them.

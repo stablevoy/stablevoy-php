@@ -27,7 +27,7 @@ abstract class ApiTestCase extends TestCase
         $this->http = new FakeHttpClient(...$answers);
         $this->sleeper = new RecordingSleeper();
         $factory = new Psr17Factory();
-        return Client::fromPsr('sk_test_key', $this->http, $factory, $factory, new ClientOptions(retries: $retries, sleeper: $this->sleeper));
+        return Client::fromPsr('sk_test_key', $this->http, $factory, $factory, new ClientOptions(ClientOptions::API_URL, $retries, $this->sleeper, null));
     }
 
     /**

@@ -23,7 +23,7 @@ final class ClientTest extends TestCase
     {
         $http = new FakeHttpClient(new \Nyholm\Psr7\Response(200, [], '{"minInvoiceUsdCents":500,"maxInvoiceUsdCents":1000000,"fileVerifiedMaxInvoiceUsdCents":10000000,"dnsVerifiedMaxInvoiceUsdCents":100000000000,"defaultInvoiceLifetimeMinutes":60,"minInvoiceLifetimeMinutes":15,"maxInvoiceLifetimeMinutes":10080,"apiKeysPerStore":{"plugin":1,"mcp":5,"api":10},"openInvoicesPerStore":1000,"invoicesPerMinutePerStore":60}'));
         $factory = new Psr17Factory();
-        $client = Client::fromPsr('sk_test_key', $http, $factory, $factory, new ClientOptions(baseUrl: 'http://localhost:8080/', userAgentSuffix: 'my-shop/2.1'));
+        $client = Client::fromPsr('sk_test_key', $http, $factory, $factory, ClientOptions::standard('http://localhost:8080/', userAgentSuffix: 'my-shop/2.1'));
         $client->platform()->limits();
         self::assertSame('http://localhost:8080/v1/limits', (string) $http->last()->getUri());
         self::assertStringEndsWith(' my-shop/2.1', $http->last()->getHeaderLine('User-Agent'));
@@ -55,7 +55,7 @@ final class ClientTest extends TestCase
     {
         $factory = new Psr17Factory();
         $this->expectException(\InvalidArgumentException::class);
-        Client::fromPsr('sk_test_key', new FakeHttpClient(), $factory, $factory, new ClientOptions(baseUrl: $baseUrl));
+        Client::fromPsr('sk_test_key', new FakeHttpClient(), $factory, $factory, ClientOptions::standard($baseUrl));
     }
 
     public function testAllowsHttpsWithAPortAndPlainHttpOnlyForLocalDevelopment(): void
@@ -63,7 +63,7 @@ final class ClientTest extends TestCase
         $factory = new Psr17Factory();
         foreach (['https://api.stablevoy.com:8443', 'http://localhost:8080', 'http://127.0.0.1:18700', 'http://[::1]:8080'] as $url) {
             $http = new FakeHttpClient(new \Nyholm\Psr7\Response(200, [], '{"minInvoiceUsdCents":500,"maxInvoiceUsdCents":1000000,"fileVerifiedMaxInvoiceUsdCents":10000000,"dnsVerifiedMaxInvoiceUsdCents":100000000000,"defaultInvoiceLifetimeMinutes":60,"minInvoiceLifetimeMinutes":15,"maxInvoiceLifetimeMinutes":10080,"apiKeysPerStore":{"plugin":1,"mcp":5,"api":10},"openInvoicesPerStore":1000,"invoicesPerMinutePerStore":60}'));
-            Client::fromPsr('sk_test_key', $http, $factory, $factory, new ClientOptions(baseUrl: $url))->platform()->limits();
+            Client::fromPsr('sk_test_key', $http, $factory, $factory, ClientOptions::standard($url))->platform()->limits();
             self::assertSame($url . '/v1/limits', (string) $http->last()->getUri());
         }
     }

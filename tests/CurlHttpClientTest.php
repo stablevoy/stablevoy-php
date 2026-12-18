@@ -53,7 +53,7 @@ final class CurlHttpClientTest extends TestCase
 
     public function testTalksOverCurlWhenCreated(): void
     {
-        $client = Client::create('sk_test_key', new ClientOptions(baseUrl: self::$url));
+        $client = Client::create('sk_test_key', ClientOptions::standard(self::$url));
         self::assertSame(500, $client->platform()->limits()->minInvoiceUsdCents);
     }
 
@@ -91,7 +91,7 @@ final class CurlHttpClientTest extends TestCase
 
     public function testATimedOutRequestIsATransportError(): void
     {
-        $client = Client::create('sk_test_key', new ClientOptions(baseUrl: self::$url . '/', retries: RetryPolicy::none()), 0.3);
+        $client = Client::create('sk_test_key', ClientOptions::standard(self::$url . '/', RetryPolicy::none()), 0.3);
         $this->expectException(TransportException::class);
         $this->expectExceptionMessage('Cannot reach the Stablevoy API');
         $client->platform()->networks();
