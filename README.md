@@ -248,11 +248,13 @@ echo $funnel->openedOn['page'], ' ', $funnel->openedOn['widget'], PHP_EOL;
 
 $trail = $stablevoy->invoices()->checkoutTrail($invoice->id);
 foreach ($trail->steps as $step) {
-    echo $step->at->format(DATE_ATOM), ' ', $step->step, ' ', $step->surface ?? '', PHP_EOL;
+    echo $step->at->format(DATE_ATOM), ' ', $step->step, ' ', $step->surface ?? $step->reason ?? '', PHP_EOL;
 }
 ```
 
-Steps come as strings, so a step added to the API later reaches you by its name; `CheckoutStep` holds the known ones. A buyer who pays from another device or by hand may skip page steps, so read the numbers as a guide, not as a count of visits.
+`reason`, `network` and `connection` tell what went wrong in a wallet: on `wallet_failed` the reason (`WalletFailureReason`), the network the buyer was paying on and how the wallet was connected (`WalletConnection`); on `tx_failed`, a transaction that failed on the network, the network and the connection. They are null on every other step and when the payment page did not report them.
+
+Steps, reasons and connections come as strings, so a value added to the API later reaches you by its name; `CheckoutStep` and the two classes above hold the known ones. A buyer who pays from another device or by hand may skip page steps, so read the numbers as a guide, not as a count of visits.
 
 ## Unmatched transfers
 

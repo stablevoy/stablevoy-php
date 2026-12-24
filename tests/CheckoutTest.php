@@ -8,7 +8,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Model\CheckoutStep;
 use Stablevoy\Model\CheckoutSurface;
+use Stablevoy\Model\CheckoutTrailStep;
 use Stablevoy\Model\SummaryPeriod;
+use Stablevoy\Model\WalletConnection;
+use Stablevoy\Model\WalletFailureReason;
 use Stablevoy\Tests\Support\ApiTestCase;
 use Stablevoy\Tests\Support\OpenApi;
 
@@ -17,6 +20,8 @@ final class CheckoutTest extends ApiTestCase
     private const FUNNEL_PATH = '/v1/store/checkout-funnel';
     private const TRAIL_PATH = '/v1/invoices/{invoiceId}/checkout-trail';
     private const INVOICE = '7c3360b5-e8cc-4775-8a13-7324d4f1296e';
+    /** A step with nothing next to its time, as the API sends it. */
+    private const BARE = ['step' => 'created', 'at' => '2026-11-20T14:01:12.000Z', 'surface' => null, 'reason' => null, 'network' => null, 'connection' => null];
 
     public function testAsksForTheKeysStoreAndReadsEveryCount(): void
     {
@@ -30,6 +35,7 @@ final class CheckoutTest extends ApiTestCase
         $steps = $example['steps'];
         self::assertIsArray($steps);
         self::assertSame($steps['opened'], $funnel->steps[CheckoutStep::OPENED]);
+        self::assertSame($steps['tx_failed'], $funnel->steps[CheckoutStep::TX_FAILED]);
         $openedOn = $example['openedOn'];
         self::assertIsArray($openedOn);
         self::assertSame($openedOn['widget'], $funnel->openedOn[CheckoutSurface::WIDGET]);
@@ -104,15 +110,57 @@ final class CheckoutTest extends ApiTestCase
         foreach ($steps as $i => $step) {
             self::assertIsArray($step);
             self::assertIsString($step['at']);
-            self::assertSame([$step['step'], (new \DateTimeImmutable($step['at']))->getTimestamp(), $step['surface']], [$trail->steps[$i]->step, $trail->steps[$i]->at->getTimestamp(), $trail->steps[$i]->surface]);
+            $read = $trail->steps[$i];
+            self::assertSame(
+                [$step['step'], (new \DateTimeImmutable($step['at']))->getTimestamp(), $step['surface'], $step['reason'], $step['network'], $step['connection']],
+                [$read->step, $read->at->getTimestamp(), $read->surface, $read->reason, $read->network, $read->connection],
+            );
         }
     }
 
-    public function testKeepsAStepThisLibraryDoesNotKnowYet(): void
+    public function testReadsWhyAWalletFailedOnWhichNetworkAndHowItWasConnected(): void
     {
-        $answer = ['invoiceId' => self::INVOICE, 'steps' => [['step' => 'refunded', 'at' => '2026-11-20T14:01:12.000Z', 'surface' => null]]];
-        $trail = $this->client(self::json(200, $answer))->invoices()->checkoutTrail(self::INVOICE);
-        self::assertSame('refunded', $trail->steps[0]->step);
+        $step = $this->readStep(['step' => 'wallet_failed', 'reason' => 'insufficient_funds', 'network' => 'base', 'connection' => 'walletconnect'] + self::BARE);
+        self::assertSame(
+            [CheckoutStep::WALLET_FAILED, WalletFailureReason::INSUFFICIENT_FUNDS, 'base', WalletConnection::WALLETCONNECT],
+            [$step->step, $step->reason, $step->network, $step->connection],
+        );
+    }
+
+    public function testReadsATransactionThatFailedOnTheNetworkWhichHasNoReason(): void
+    {
+        $step = $this->readStep(['step' => 'tx_failed', 'network' => 'polygon', 'connection' => 'extension'] + self::BARE);
+        self::assertSame([CheckoutStep::TX_FAILED, null, 'polygon', WalletConnection::EXTENSION], [$step->step, $step->reason, $step->network, $step->connection]);
+    }
+
+    public function testKnowsEveryReasonAndConnectionOfTheApi(): void
+    {
+        self::assertSame(OpenApi::knownValues('GET', self::TRAIL_PATH, 200, 'steps', 'reason'), array_values((new \ReflectionClass(WalletFailureReason::class))->getConstants()));
+        self::assertSame(OpenApi::knownValues('GET', self::TRAIL_PATH, 200, 'steps', 'connection'), array_values((new \ReflectionClass(WalletConnection::class))->getConstants()));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function stepFields(): array
+    {
+        return ['surface' => ['surface'], 'reason' => ['reason'], 'network' => ['network'], 'connection' => ['connection']];
+    }
+
+    #[DataProvider('stepFields')]
+    public function testRefusesAStepWithoutAFieldAndNamesIt(string $field): void
+    {
+        $step = self::BARE;
+        unset($step[$field]);
+        $this->expectException(UnexpectedResponseException::class);
+        $this->expectExceptionMessage($field);
+        $this->readStep($step);
+    }
+
+    public function testKeepsAStepAReasonAndAConnectionThisLibraryDoesNotKnowYet(): void
+    {
+        $step = $this->readStep(['step' => 'refunded', 'reason' => 'moon_phase', 'connection' => 'telepathy'] + self::BARE);
+        self::assertSame(['refunded', 'moon_phase', 'telepathy'], [$step->step, $step->reason, $step->connection]);
     }
 
     /**
@@ -137,8 +185,16 @@ final class CheckoutTest extends ApiTestCase
 
     public function testRefusesAStepWithoutAValidTime(): void
     {
-        $answer = ['invoiceId' => self::INVOICE, 'steps' => [['step' => 'created', 'at' => '###', 'surface' => null]]];
         $this->expectException(UnexpectedResponseException::class);
-        $this->client(self::json(200, $answer))->invoices()->checkoutTrail(self::INVOICE);
+        $this->readStep(['at' => '###'] + self::BARE);
+    }
+
+    /**
+     * @param array<string, string|null> $step
+     */
+    private function readStep(array $step): CheckoutTrailStep
+    {
+        $answer = ['invoiceId' => self::INVOICE, 'steps' => [$step]];
+        return $this->client(self::json(200, $answer))->invoices()->checkoutTrail(self::INVOICE)->steps[0];
     }
 }

@@ -24,7 +24,7 @@ use Stablevoy\Resource\UnmatchedTransfers;
  */
 final class Client
 {
-    public const VERSION = '2.0.0';
+    public const VERSION = '2.1.0';
 
     public function __construct(
         private readonly Invoices $invoices,

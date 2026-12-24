@@ -24,6 +24,8 @@ final class CheckoutStep
     public const WALLET_FAILED = 'wallet_failed';
     /** The wallet sent the transaction. */
     public const TX_SENT = 'tx_sent';
+    /** The transaction the wallet sent failed on the network. */
+    public const TX_FAILED = 'tx_failed';
     /** The first payment was seen on chain (trail only). */
     public const DETECTED = 'detected';
     public const PAID = 'paid';
