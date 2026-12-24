@@ -13,7 +13,7 @@ final class TransportFactoryTest extends TestCase
 {
     public function testFailsLoudlyWhenNoPsr17FactoriesAreInstalled(): void
     {
-        $strategies = iterator_to_array(Psr17FactoryDiscovery::getStrategies());
+        $strategies = [...Psr17FactoryDiscovery::getStrategies()];
         Psr17FactoryDiscovery::setStrategies([]);
         try {
             Client::create('sk_test_key');
