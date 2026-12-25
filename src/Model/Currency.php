@@ -8,16 +8,20 @@ namespace Stablevoy\Model;
 final class Currency
 {
     public function __construct(
-        /** ISO 4217 code. */
+        /** ISO 4217 code, or the code the store gave its own currency, such as COINS. */
         public readonly string $code,
         /** Decimal places of the smallest unit: 2 for EUR (amount 1999 is 19.99), 0 for JPY. */
         public readonly int $exponent,
-        /** Null for USD and before the first refresh. */
+        /** Null for USD, for the store's own currency and before the first refresh. */
         public readonly ?MarketRate $market,
         /** The store's own rate (store list only); null when the store uses the market rate. */
         public readonly ?StoreRate $store,
         /** The rate an invoice created now would use; null: an invoice in this currency is refused right now. */
         public readonly ?CurrencyRate $effective,
+        /** The name the store gave its own currency; null for a listed one, or when the API answered without it. */
+        public readonly ?string $name = null,
+        /** True for a currency the store added itself: it is in forStore() only, and its rate is the merchant's. Null only when the API answered without it. */
+        public readonly ?bool $custom = null,
     ) {}
 
     public static function fromFields(Fields $f): self
@@ -25,12 +29,15 @@ final class Currency
         $market = $f->nullableObject('market');
         $store = $f->nullableObject('store');
         $effective = $f->nullableObject('effective');
+        $carried = static fn(string $key): bool => array_key_exists($key, $f->raw());
         return new self(
             $f->string('code'),
             $f->int('exponent'),
             $market === null ? null : MarketRate::fromFields($market),
             $store === null ? null : StoreRate::fromFields($store),
             $effective === null ? null : CurrencyRate::fromFields($effective),
+            $carried('name') ? $f->nullableString('name') : null,
+            $carried('custom') ? $f->bool('custom') : null,
         );
     }
 

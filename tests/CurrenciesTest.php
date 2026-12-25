@@ -42,6 +42,10 @@ final class CurrenciesTest extends ApiTestCase
         yield 'amount without currency' => [static fn() => new CreateInvoice(null, amount: 100)];
         yield 'a zero amount' => [static fn() => CreateInvoice::inCurrency(0, 'EUR')];
         yield 'a lowercase code' => [static fn() => CreateInvoice::inCurrency(100, 'eur')];
+        yield 'a code of two letters' => [static fn() => CreateInvoice::inCurrency(100, 'EU')];
+        yield 'a code of eleven letters' => [static fn() => CreateInvoice::inCurrency(100, 'COINSCOINSC')];
+        yield 'a code that starts with a digit' => [static fn() => CreateInvoice::inCurrency(100, '1COIN')];
+        yield 'a code with a line break' => [static fn() => CreateInvoice::inCurrency(100, "EUR\n")];
     }
 
     /** @dataProvider badAmounts */
@@ -69,6 +73,42 @@ final class CurrenciesTest extends ApiTestCase
         self::assertSame('merchant', $own->effective?->source);
         self::assertFalse($own->store?->divergesFromMarket);
         self::assertSame('2026-11-19T16:20:00+00:00', $own->store->setAt->format(DATE_ATOM));
+    }
+
+    /** @return iterable<string, array{0: string}> */
+    public static function ownCodes(): iterable
+    {
+        foreach (['TZS', 'COINS', 'GOLD100', 'ABCDEFGHIJ'] as $code) {
+            yield $code => [$code];
+        }
+    }
+
+    /** @dataProvider ownCodes */
+    #[\PHPUnit\Framework\Attributes\DataProvider('ownCodes')]
+    public function testCreatesAnInvoiceInACurrencyTheStoreAdded(string $code): void
+    {
+        $pricing = ['currency' => $code, 'amount' => 500, 'exponent' => 0, 'usdPerUnit' => '0.01', 'rateSource' => 'merchant', 'rateAt' => '2026-12-25T10:00:00.000Z'];
+        $client = $this->client(self::json(201, ['amountUsdCents' => 500, 'pricing' => $pricing] + OpenApi::example('POST', '/v1/invoices', 201)));
+        $created = $client->invoices()->create(CreateInvoice::inCurrency(500, $code));
+        self::assertSame(['amount' => 500, 'currency' => $code], json_decode((string) $this->http->last()->getBody(), true));
+        self::assertSame([$code, 'merchant'], [$created->invoice->pricing?->currency, $created->invoice->pricing?->rateSource]);
+    }
+
+    public function testTellsACurrencyTheStoreAddedFromAListedOneAndEstimatesInIt(): void
+    {
+        $listed = array_values(array_filter(OpenApi::example('GET', '/v1/stores/{storeId}/currencies', 200), static fn($c) => is_array($c) && $c['custom'] === false));
+        $coins = ['code' => 'COINS', 'exponent' => 0, 'name' => 'Game coins', 'custom' => true, 'market' => null, 'store' => ['usdPerUnit' => '0.01', 'setAt' => '2026-12-25T10:00:00.000Z', 'divergesFromMarket' => false], 'effective' => ['usdPerUnit' => '0.01', 'source' => 'merchant']];
+        $list = $this->client(self::json(200, [...$listed, $coins]))->currencies()->forStore(self::STORE);
+        self::assertSame([null, false], [$list[0]->name, $list[0]->custom]);
+        $own = $list[count($list) - 1];
+        self::assertSame(['COINS', 'Game coins', true, 500], [$own->code, $own->name, $own->custom, $own->estimateUsdCents(500)]);
+    }
+
+    public function testReadsAnAnswerWithoutNameAndCustom(): void
+    {
+        $old = ['code' => 'GBP', 'exponent' => 2, 'market' => null, 'store' => null, 'effective' => null];
+        $gbp = $this->client(self::json(200, [$old]))->currencies()->list()[0];
+        self::assertSame(['GBP', null, null], [$gbp->code, $gbp->name, $gbp->custom]);
     }
 
     public function testRefusesAStoreIdThatIsNotAUuidAndAnAnswerThatIsNotAList(): void

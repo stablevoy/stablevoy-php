@@ -31,7 +31,7 @@ final class CreateSubscription
         public readonly ?string $returnUrl = null,
         /** In the smallest unit of $currency. Goes with $currency, instead of $amountUsdCents. */
         public readonly ?int $amount = null,
-        /** ISO 4217 code such as 'EUR'. Goes with $amount. */
+        /** ISO 4217 code such as 'EUR', or the code of a currency the store added itself, such as 'COINS'. Goes with $amount. */
         public readonly ?string $currency = null,
     ) {
         PriceBody::of($amountUsdCents, $amount, $currency);
@@ -48,7 +48,7 @@ final class CreateSubscription
         }
     }
 
-    /** A price in your own currency: $amount in its smallest unit (1850 is 18.50 EUR) and the ISO 4217 $currency. */
+    /** A price in your own currency: $amount in its smallest unit (1850 is 18.50 EUR) and the code in $currency. */
     public static function inCurrency(int $amount, string $currency, string $interval): self
     {
         return new self(null, $interval, amount: $amount, currency: $currency);

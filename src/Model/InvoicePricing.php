@@ -11,7 +11,7 @@ namespace Stablevoy\Model;
 final class InvoicePricing
 {
     public function __construct(
-        /** ISO 4217 code, one of Currencies::list(). */
+        /** ISO 4217 code, or the code of a currency the store added itself. */
         public readonly string $currency,
         public readonly int $amount,
         /** Decimal places of the currency: 2 for EUR, 0 for JPY. */

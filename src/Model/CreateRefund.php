@@ -33,8 +33,8 @@ final class CreateRefund
         if ($amount !== null && (strlen($amount) > 24 || preg_match('/^(0|[1-9][0-9]*)(\.[0-9]+)?$/D', $amount) !== 1)) {
             throw new \InvalidArgumentException('amount must be a plain decimal string such as "12.50", at most 24 characters');
         }
-        if ($currency !== null && preg_match('/^[A-Z]{3}$/D', $currency) !== 1) {
-            throw new \InvalidArgumentException('currency must be an ISO 4217 code such as "USD"');
+        if ($currency !== null) {
+            CurrencyCode::checked($currency);
         }
         foreach (['network' => $network, 'token' => $token, 'refundAddress' => $refundAddress] as $name => $value) {
             $length = $value === null ? null : Utf16::length($value);

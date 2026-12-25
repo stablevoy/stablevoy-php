@@ -32,10 +32,6 @@ final class PriceBody
         if ($amount < 1) {
             throw new \InvalidArgumentException('amount must be a positive number of the smallest unit of the currency, for example 4999 for 49.99 EUR');
         }
-        // The list of currencies is the API's (Currencies::list()); here only the shape of an ISO 4217 code.
-        if (preg_match('/^[A-Z]{3}$/', $currency) !== 1) {
-            throw new \InvalidArgumentException('currency must be an ISO 4217 code in capitals, such as EUR');
-        }
-        return ['amount' => $amount, 'currency' => $currency];
+        return ['amount' => $amount, 'currency' => CurrencyCode::checked($currency)];
     }
 }
