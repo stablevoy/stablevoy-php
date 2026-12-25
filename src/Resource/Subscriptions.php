@@ -29,7 +29,7 @@ final class Subscriptions
      */
     public function create(CreateSubscription $request, ?string $idempotencyKey = null): CreatedSubscription
     {
-        if ($idempotencyKey !== null && preg_match('/^[\x21-\x7e]{1,255}$/', $idempotencyKey) !== 1) {
+        if ($idempotencyKey !== null && preg_match('/^[\x21-\x7e]{1,255}$/D', $idempotencyKey) !== 1) {
             throw new \InvalidArgumentException('The idempotency key must be 1 to 255 printable ASCII characters without spaces, such as your customer and plan id');
         }
         return CreatedSubscription::fromFields(Fields::of($this->transport->post('/v1/subscriptions', $request->toArray(), $idempotencyKey), 'subscription'));
@@ -91,7 +91,7 @@ final class Subscriptions
     // Ids are UUIDs; anything else (such as "..") could make the request reach another path with your key.
     private static function checkId(string $id, string $what = 'A subscription id is a UUID'): void
     {
-        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $id) !== 1) {
+        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', $id) !== 1) {
             throw new \InvalidArgumentException("$what, like 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
         }
     }

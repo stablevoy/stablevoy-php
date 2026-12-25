@@ -14,6 +14,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Stablevoy\Exception\ApiException;
 use Stablevoy\Exception\TransportException;
 use Stablevoy\Exception\UnexpectedResponseException;
+use Stablevoy\Key\SecretText;
 
 /**
  * The API over any PSR-18 client: Bearer API key, JSON in and out, errors as exceptions, and retries only where a
@@ -22,13 +23,15 @@ use Stablevoy\Exception\UnexpectedResponseException;
 final class HttpTransport implements Transport
 {
     private readonly string $baseUrl;
+    private readonly ?SecretText $apiKey;
 
     /**
      * @param string|null $apiKey null only for the one call made before a shop has a key, the connect exchange
      *                            (ConnectClient): then no Authorization header is sent
      */
     public function __construct(
-        private readonly ?string $apiKey,
+        #[\SensitiveParameter]
+        ?string $apiKey,
         private readonly ClientInterface $http,
         private readonly RequestFactoryInterface $requests,
         private readonly StreamFactoryInterface $streams,
@@ -38,8 +41,9 @@ final class HttpTransport implements Transport
         private readonly Sleeper $sleeper,
         private readonly ErrorFactory $errors,
     ) {
-        if ($apiKey !== null && trim($apiKey) === '') {
-            throw new \InvalidArgumentException('The API key is empty. Create one in the Stablevoy dashboard.');
+        $this->apiKey = $apiKey === null ? null : SecretText::tryFrom($apiKey);
+        if ($apiKey !== null && $this->apiKey === null) {
+            throw new \InvalidArgumentException('The API key is empty or has a space, a line break or another character a key never has. Copy it again from the Stablevoy dashboard.');
         }
         $this->baseUrl = self::checkedBaseUrl($baseUrl);
     }
@@ -59,11 +63,16 @@ final class HttpTransport implements Transport
         $this->send($this->requests->createRequest('DELETE', $this->baseUrl . $path), true);
     }
 
-    public function post(string $path, array $body, ?string $idempotencyKey = null): array
+    public function post(string $path, #[\SensitiveParameter] array $body, ?string $idempotencyKey = null): array
     {
+        try {
+            $json = json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        } catch (\JsonException $e) {
+            throw new \InvalidArgumentException('The request has text that is not valid UTF-8', 0, $e);
+        }
         $request = $this->requests->createRequest('POST', $this->baseUrl . $path)
             ->withHeader('Content-Type', 'application/json')
-            ->withBody($this->streams->createStream(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)));
+            ->withBody($this->streams->createStream($json));
         if ($idempotencyKey !== null) {
             $request = $request->withHeader('Idempotency-Key', $idempotencyKey);
         }
@@ -71,14 +80,14 @@ final class HttpTransport implements Transport
     }
 
     /** The first successful answer, or the exception of the last failed attempt. */
-    private function send(RequestInterface $request, bool $retryable): ResponseInterface
+    private function send(#[\SensitiveParameter] RequestInterface $request, bool $retryable): ResponseInterface
     {
         if (!$request->hasHeader('Accept')) {
             $request = $request->withHeader('Accept', 'application/json');
         }
         $request = $request->withHeader('User-Agent', $this->userAgent);
         if ($this->apiKey !== null) {
-            $request = $request->withHeader('Authorization', 'Bearer ' . $this->apiKey);
+            $request = $request->withHeader('Authorization', 'Bearer ' . $this->apiKey->reveal());
         }
         for ($attempt = 1; ; $attempt++) {
             try {

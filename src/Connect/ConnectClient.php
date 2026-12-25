@@ -40,7 +40,7 @@ final class ConnectClient
      *
      * @param string $site the shop's own URL, the same one sent when the connection was started
      */
-    public function exchange(string $code, string $codeVerifier, string $site): ConnectedStore
+    public function exchange(#[\SensitiveParameter] string $code, #[\SensitiveParameter] string $codeVerifier, string $site): ConnectedStore
     {
         return ConnectedStore::fromFields(Fields::of($this->transport->post('/v1/connect/exchange', ['code' => $code, 'codeVerifier' => $codeVerifier, 'site' => $site]), 'connected'));
     }

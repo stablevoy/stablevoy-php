@@ -136,6 +136,12 @@ final class WebhookVerifierTest extends TestCase
         (new Verifier($secret, 300, new FixedClock(1000)))->verify($body, $header);
     }
 
+    public function testAcceptsASecretReadFromAFileWithALineBreakAtTheEnd(): void
+    {
+        $case = $this->vectors['cases'][0];
+        self::assertSame('invoice.paid', (new Verifier($this->vectors['secret'] . "\n", 300, new FixedClock($case['timestamp'])))->verify($case['body'], $case['header'])->type);
+    }
+
     public function testNeedsASecretAndAPositiveTolerance(): void
     {
         $this->expectException(\InvalidArgumentException::class);

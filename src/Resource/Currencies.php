@@ -11,7 +11,7 @@ use Stablevoy\Model\Fields;
 /** Currencies an invoice can be priced in, and their exchange rates. Read only: a store's own rate is set in the dashboard. */
 final class Currencies
 {
-    private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
+    private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD';
 
     public function __construct(private readonly Transport $transport) {}
 

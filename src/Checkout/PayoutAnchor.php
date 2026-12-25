@@ -11,8 +11,8 @@ namespace Stablevoy\Checkout;
  */
 final class PayoutAnchor
 {
-    private const EVM = '/^0x[0-9a-fA-F]{40}$/';
-    private const TRON = '/^T[1-9A-HJ-NP-Za-km-z]{33}$/';
+    private const EVM = '/^0x[0-9a-fA-F]{40}$/D';
+    private const TRON = '/^T[1-9A-HJ-NP-Za-km-z]{33}$/D';
 
     public function __construct(
         public readonly ?string $evm = null,

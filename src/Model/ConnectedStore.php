@@ -8,15 +8,25 @@ use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Key\KeyCheck;
 use Stablevoy\Key\KeyFormat;
 
-/** What a redeemed connect code gives the shop: its API key, its webhook signing secret and the store they belong to. */
+/** What a redeemed connect code gives the shop: its API key, its webhook signing secret and the store they belong to. A dump shows the store only. */
 final class ConnectedStore
 {
     public function __construct(
+        #[\SensitiveParameter]
         public readonly string $apiKey,
+        #[\SensitiveParameter]
         public readonly string $webhookSecret,
         public readonly string $storeId,
         public readonly string $storeName,
     ) {}
+
+    /**
+     * @return array{storeId: string, storeName: string}
+     */
+    public function __debugInfo(): array
+    {
+        return ['storeId' => $this->storeId, 'storeName' => $this->storeName];
+    }
 
     public static function fromFields(Fields $f): self
     {

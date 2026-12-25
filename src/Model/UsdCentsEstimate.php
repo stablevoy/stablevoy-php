@@ -14,7 +14,7 @@ use Stablevoy\Exception\UnexpectedResponseException;
  */
 final class UsdCentsEstimate
 {
-    private const DECIMAL = '/^(\d{1,5})(?:\.(\d{1,10}))?$/';
+    private const DECIMAL = '/^(\d{1,5})(?:\.(\d{1,10}))?$/D';
 
     /** @param int<0, max> $amount checked by the caller */
     public static function of(string $code, int $exponent, string $usdPerUnit, int $amount): int

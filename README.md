@@ -311,6 +311,8 @@ $connected = ConnectClient::create()->exchange($code, $codeVerifier, 'https://sh
 // Store $connected->apiKey and $connected->webhookSecret; $connected->storeName is the store the merchant chose.
 ```
 
+The answer holds the key and the secret in plain text. `print_r()` and `var_dump()` do not show them, `var_export()` and `json_encode()` do, so never log it that way.
+
 When the merchant disconnects the shop, give the key up so it stops working at once. A key that is already revoked answers with `AuthenticationException`, which for a disconnect means the same:
 
 ```php
@@ -389,13 +391,15 @@ Every attempt is limited to 30 seconds, from connecting to the last byte of the 
 $stablevoy = Client::create($apiKey, timeoutSeconds: 10);
 ```
 
+An answer over 256 MiB is refused with a `TransportException` and not requested again.
+
 ## Your own HTTP client
 
 ```php
 $stablevoy = Client::fromPsr($apiKey, $psr18Client, $requestFactory, $streamFactory);
 ```
 
-Then the timeout is your client's setting. Set one: Guzzle, for example, waits forever by default (`new GuzzleHttp\Client(['timeout' => 30, 'connect_timeout' => 10])`).
+Then the timeout and the largest answer are your client's settings. Set a timeout: Guzzle, for example, waits forever by default (`new GuzzleHttp\Client(['timeout' => 30, 'connect_timeout' => 10])`).
 
 ## Questions and bugs
 

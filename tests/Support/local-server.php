@@ -29,6 +29,15 @@ switch ($path) {
             usleep(20_000);
         }
         break;
+    case '/huge':
+    case '/v1/pricing':
+        // One byte more than CurlHttpClient takes, without announcing the length.
+        for ($i = 0; $i < 256; $i++) {
+            echo str_repeat(' ', 1024 * 1024);
+            flush();
+        }
+        echo ' ';
+        break;
     default:
         http_response_code(404);
         echo '{"code":"not_found","detail":"No such endpoint"}';

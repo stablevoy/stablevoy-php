@@ -23,7 +23,7 @@ final class TransportFactory
     /**
      * Over ext-curl with a limit on each attempt, with the installed PSR-17 factories; fails loudly when there are none.
      */
-    public static function overCurl(?string $apiKey, ClientOptions $options, float $timeoutSeconds): Transport
+    public static function overCurl(#[\SensitiveParameter] ?string $apiKey, ClientOptions $options, float $timeoutSeconds): Transport
     {
         try {
             $requests = Psr17FactoryDiscovery::findRequestFactory();
@@ -35,7 +35,7 @@ final class TransportFactory
         return self::overPsr($apiKey, new CurlHttpClient($responses, $streams, $timeoutSeconds), $requests, $streams, $options);
     }
 
-    public static function overPsr(?string $apiKey, ClientInterface $http, RequestFactoryInterface $requests, StreamFactoryInterface $streams, ClientOptions $options): Transport
+    public static function overPsr(#[\SensitiveParameter] ?string $apiKey, ClientInterface $http, RequestFactoryInterface $requests, StreamFactoryInterface $streams, ClientOptions $options): Transport
     {
         $userAgent = 'stablevoy-php/' . Client::VERSION . ' PHP/' . PHP_VERSION . ($options->userAgentSuffix === null ? '' : ' ' . $options->userAgentSuffix);
         return new HttpTransport($apiKey, $http, $requests, $streams, $options->baseUrl, $userAgent, $options->retries, $options->sleeper, new ErrorFactory());

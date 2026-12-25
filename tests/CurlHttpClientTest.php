@@ -15,6 +15,7 @@ use Stablevoy\Http\CurlHttpClient;
 use Stablevoy\Http\CurlNetworkException;
 use Stablevoy\Http\CurlRequestException;
 use Stablevoy\Http\RetryPolicy;
+use Stablevoy\Tests\Support\RecordingSleeper;
 
 final class CurlHttpClientTest extends TestCase
 {
@@ -97,6 +98,37 @@ final class CurlHttpClientTest extends TestCase
         $client->platform()->networks();
     }
 
+    public function testRefusesALargerAnswerThanAllowedAndDoesNotAskAgain(): void
+    {
+        $before = ini_set('memory_limit', '-1');
+        $sleeper = new RecordingSleeper();
+        try {
+            Client::create('sk_test_key', new ClientOptions(self::$url, new RetryPolicy(), $sleeper, null))->platform()->pricing();
+            self::fail('The answer was accepted');
+        } catch (TransportException $e) {
+            self::assertStringContainsString('The answer has more than 268435456 bytes', $e->getMessage());
+            self::assertInstanceOf(CurlRequestException::class, $e->getPrevious());
+            self::assertSame([], $sleeper->slept);
+        } finally {
+            ini_set('memory_limit', (string) $before);
+        }
+    }
+
+    public function testAnExceptionGivesTheRequestBackWithoutTheKey(): void
+    {
+        $factory = new Psr17Factory();
+        foreach (['file:///etc/passwd', ''] as $url) {
+            $request = $factory->createRequest('GET', $url)->withHeader('Authorization', 'Bearer sk_live_hidden');
+            try {
+                (new CurlHttpClient($factory, $factory))->sendRequest($request);
+                self::fail('The request was sent');
+            } catch (CurlNetworkException | CurlRequestException $e) {
+                self::assertFalse($e->getRequest()->hasHeader('Authorization'));
+                self::assertSame((string) $request->getUri(), (string) $e->getRequest()->getUri());
+            }
+        }
+    }
+
     public function testSpeaksOnlyHttp(): void
     {
         $factory = new Psr17Factory();
@@ -129,7 +161,7 @@ final class CurlHttpClientTest extends TestCase
     public function testRefusesATimeoutOutOfRange(float $timeout): void
     {
         $this->expectException(ConfigurationException::class);
-        $this->expectExceptionMessage('The timeout must be more than 0 and at most 600 seconds');
+        $this->expectExceptionMessage('The timeout must be more than 0 and at most 600 seconds; got ' . var_export($timeout, true));
         Client::create('sk_test_key', timeoutSeconds: $timeout);
     }
 }

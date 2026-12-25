@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.1
+
+Security fixes. Updating is recommended for every shop; no code has to change.
+
+- An API key or a webhook secret that is blank, or that has a space, a line break or a character outside printable ASCII, is refused when the client or the verifier is built, and the message never repeats the value. A blank webhook secret used to be accepted. Spaces and line breaks around the value are dropped, so a key read from a file works in every case.
+- Keys and secrets no longer show in `print_r()` and `var_dump()` of the client, the webhook verifier and `ConnectedStore`, in the requests the exceptions of the built-in HTTP client carry, or, on PHP 8.2 and newer, in the arguments of a stack trace. A client can no longer be serialized with `serialize()`.
+- Ids, idempotency keys, days, rates and wallet addresses with a line break at the end are refused before a request.
+- Text that is not valid UTF-8 in a request is an `\InvalidArgumentException` that says so.
+- An answer over 256 MiB is refused with a `TransportException` instead of being read whole. With your own PSR-18 client the limit is that client's.
+- Dev dependencies unchanged. Not taken: phpunit 12.5.51 (released less than 3 days ago).
+
 ## 2.2.0
 
 - A store can add its own currency in the dashboard (game coins, or a national currency such as TZS), and its code works in `CreateInvoice::inCurrency()`, `CreateSubscription::inCurrency()` and `CreateRefund`. The code check before a request takes 3 to 10 capital letters and digits, the first a letter; it was exactly three letters. Which codes a store can use is still decided by the API.

@@ -7,7 +7,7 @@ namespace Stablevoy\Http;
 use Psr\Http\Client\RequestExceptionInterface;
 use Psr\Http\Message\RequestInterface;
 
-/** A request that cannot be sent at all, such as one without a URL or a method. */
+/** A request that must not be sent again: it has no URL or no method, or its answer is larger than allowed. */
 final class CurlRequestException extends \InvalidArgumentException implements RequestExceptionInterface
 {
     public function __construct(string $message, private readonly RequestInterface $request)

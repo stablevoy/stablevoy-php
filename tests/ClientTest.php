@@ -8,6 +8,7 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\TestCase;
 use Stablevoy\Client;
 use Stablevoy\ClientOptions;
+use Stablevoy\Exception\NotFoundException;
 use Stablevoy\Http\RetryPolicy;
 use Stablevoy\Tests\Support\FakeHttpClient;
 
@@ -27,6 +28,18 @@ final class ClientTest extends TestCase
         $client->platform()->limits();
         self::assertSame('http://localhost:8080/v1/limits', (string) $http->last()->getUri());
         self::assertStringEndsWith(' my-shop/2.1', $http->last()->getHeaderLine('User-Agent'));
+    }
+
+    public function testSendsAKeyReadFromAFileWithoutItsLineBreak(): void
+    {
+        $http = new FakeHttpClient(new \Nyholm\Psr7\Response(404, [], ''));
+        $factory = new Psr17Factory();
+        try {
+            Client::fromPsr("sk_test_key\n", $http, $factory, $factory)->platform()->limits();
+        } catch (NotFoundException) {
+            self::assertSame('Bearer sk_test_key', $http->last()->getHeaderLine('Authorization'));
+        }
+        self::assertCount(1, $http->requests);
     }
 
     public function testRefusesAnEmptyKey(): void
