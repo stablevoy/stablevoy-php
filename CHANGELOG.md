@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.2
+
+- `KeyFormat::checkApiKey()` and `checkWebhookSecret()` answer `KeyCheck::Mistyped` for an older key or secret (`sk_live_`, `sk_test_`, `whsec_`) with a space, a line break or a character outside printable ASCII inside. They answered `Ok`, although the client and the webhook verifier refuse such a value.
+- Dev dependencies unchanged. Not taken: phpunit 12.5.51 (released less than 3 days ago).
+
 ## 2.2.1
 
 Security fixes. Updating is recommended for every shop; no code has to change.

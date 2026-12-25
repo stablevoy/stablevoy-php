@@ -53,4 +53,14 @@ final class KeyFormatTest extends TestCase
         self::assertSame(KeyCheck::NotAKey, KeyFormat::checkWebhookSecret('sk_live_abc'));
         self::assertSame(KeyCheck::NotAKey, KeyFormat::checkApiKey(self::withChecksum('svwhsec_')));
     }
+
+    /** The client and the verifier drop spaces around a value and refuse the ones inside it. */
+    public function testTakesAnOlderValueWithACharacterNoKeyHasForAMistypedOne(): void
+    {
+        foreach (['sk_live_abc def', "sk_test_abc\ndef", "sk_live_\u{a0}abc"] as $key) {
+            self::assertSame(KeyCheck::Mistyped, KeyFormat::checkApiKey($key));
+        }
+        self::assertSame(KeyCheck::Mistyped, KeyFormat::checkWebhookSecret('whsec_abc def'));
+        self::assertSame(KeyCheck::Ok, KeyFormat::checkWebhookSecret("whsec_abc\n"));
+    }
 }

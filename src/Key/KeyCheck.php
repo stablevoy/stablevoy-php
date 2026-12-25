@@ -8,7 +8,7 @@ namespace Stablevoy\Key;
 enum KeyCheck: string
 {
     case Ok = 'ok';
-    /** A new-format key or secret whose checksum does not match: a character is wrong or missing. */
+    /** A character is wrong or missing: the checksum does not match, or an older value has a character no key has. */
     case Mistyped = 'mistyped';
     case NotAKey = 'not_a_key';
 }

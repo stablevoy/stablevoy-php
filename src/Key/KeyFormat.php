@@ -7,7 +7,8 @@ namespace Stablevoy\Key;
 /**
  * Stablevoy store API keys are svk_live_ / svk_test_ followed by 30 random and 6 checksum characters, webhook signing
  * secrets svwhsec_ in the same shape; keys and secrets made before (sk_live_, sk_test_, whsec_) keep working. The checksum
- * is CRC-32 of prefix and random part written as 6 base62 characters, so a typo or a cut copy shows without any request.
+ * is CRC-32 of prefix and random part written as 6 base62 characters, so a typo or a cut copy shows without any request. An
+ * older value has no checksum: only a character no key has, which the client and the verifier refuse, shows a bad copy.
  */
 final class KeyFormat
 {
@@ -22,8 +23,7 @@ final class KeyFormat
                 return self::hasValidChecksum($prefix, $value) ? KeyCheck::Ok : KeyCheck::Mistyped;
             }
         }
-        // The older format is recognised by prefix only, as before the checksummed one existed.
-        return preg_match('/^sk_(live|test)_/', $value) === 1 ? KeyCheck::Ok : KeyCheck::NotAKey;
+        return preg_match('/^sk_(live|test)_/', $value) === 1 ? self::checkOlder($value) : KeyCheck::NotAKey;
     }
 
     public static function checkWebhookSecret(#[\SensitiveParameter] string $value): KeyCheck
@@ -31,7 +31,12 @@ final class KeyFormat
         if (str_starts_with($value, self::WEBHOOK_SECRET_PREFIX)) {
             return self::hasValidChecksum(self::WEBHOOK_SECRET_PREFIX, $value) ? KeyCheck::Ok : KeyCheck::Mistyped;
         }
-        return str_starts_with($value, 'whsec_') ? KeyCheck::Ok : KeyCheck::NotAKey;
+        return str_starts_with($value, 'whsec_') ? self::checkOlder($value) : KeyCheck::NotAKey;
+    }
+
+    private static function checkOlder(#[\SensitiveParameter] string $value): KeyCheck
+    {
+        return SecretText::tryFrom($value) === null ? KeyCheck::Mistyped : KeyCheck::Ok;
     }
 
     private static function hasValidChecksum(string $prefix, #[\SensitiveParameter] string $value): bool
