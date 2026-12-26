@@ -15,12 +15,18 @@ final class CurlHeaderLines
 {
     /** @var list<array{string, string}> */
     private array $headers = [];
+    private bool $complete = false;
 
     /** Takes one line as curl gives it and returns its length, as curl expects. */
     public function add(string $line): int
     {
         if (str_starts_with($line, 'HTTP/')) {
             $this->headers = [];
+            $this->complete = false;
+            return strlen($line);
+        }
+        if (rtrim($line, "\r\n") === '') {
+            $this->complete = true;
             return strlen($line);
         }
         $parts = explode(':', $line, 2);
@@ -28,6 +34,12 @@ final class CurlHeaderLines
             $this->headers[] = [trim($parts[0]), trim($parts[1])];
         }
         return strlen($line);
+    }
+
+    /** Whether the empty line that ends the headers of the final answer has arrived; curl takes a connection cut before it for a whole answer. */
+    public function isComplete(): bool
+    {
+        return $this->complete;
     }
 
     /**

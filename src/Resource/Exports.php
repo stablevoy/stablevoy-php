@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Stablevoy\Resource;
 
+use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Http\Transport;
+use Stablevoy\Model\UtcDay;
 
 /**
  * CSV files for accounting of the store the API key belongs to, for a period of whole UTC days (YYYY-MM-DD, both
@@ -18,7 +20,7 @@ final class Exports
     /** Payments confirmed and refunds completed in the period, one row each, with fees and transaction hashes. */
     public function transactions(string $createdFrom, string $createdTo): string
     {
-        return self::withoutBom($this->transport->getText('/v1/exports/transactions.csv', self::period($createdFrom, $createdTo)));
+        return $this->file('/v1/exports/transactions.csv', self::period($createdFrom, $createdTo));
     }
 
     /**
@@ -39,7 +41,7 @@ final class Exports
             }
             $query[$name] = $value;
         }
-        return self::withoutBom($this->transport->getText('/v1/exports/invoices.csv', $query));
+        return $this->file('/v1/exports/invoices.csv', $query);
     }
 
     /**
@@ -48,16 +50,26 @@ final class Exports
     private static function period(string $createdFrom, string $createdTo): array
     {
         foreach (['createdFrom' => $createdFrom, 'createdTo' => $createdTo] as $name => $day) {
-            $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $day, new \DateTimeZone('UTC'));
-            if ($parsed === false || $parsed->format('Y-m-d') !== $day) {
+            if (!UtcDay::isValid($day)) {
                 throw new \InvalidArgumentException("$name must be a UTC day, YYYY-MM-DD");
             }
         }
         return ['createdFrom' => $createdFrom, 'createdTo' => $createdTo];
     }
 
-    private static function withoutBom(string $csv): string
+    /**
+     * The file without its byte order mark. It always has its header row, so an empty one is a broken answer, never a period
+     * without payments.
+     *
+     * @param array<string, string> $query
+     */
+    private function file(string $path, array $query): string
     {
-        return str_starts_with($csv, "\xEF\xBB\xBF") ? substr($csv, 3) : $csv;
+        $csv = $this->transport->getText($path, $query);
+        $text = str_starts_with($csv, "\xEF\xBB\xBF") ? substr($csv, 3) : $csv;
+        if ($text === '') {
+            throw new UnexpectedResponseException('The API answered with an empty file, without even its header row');
+        }
+        return $text;
     }
 }

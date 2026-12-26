@@ -131,13 +131,15 @@ use Stablevoy\Model\SubscriptionInterval;
 
 $created = $stablevoy->subscriptions()->create(
     new CreateSubscription(1999, SubscriptionInterval::MONTH, externalReference: 'customer-77-gold'),
-    'customer-77-gold',
+    "subscription-order-$orderId",
 );
 if ($created->invoice !== null) {
     // A subscription that starts now carries its first invoice, which gets no subscription.invoice_created event.
     $link = (new CheckoutLink())->for($created->invoice, $anchor);
 }
 ```
+
+Take the idempotency key from the order that started this subscription, not from the customer: a key used before returns the subscription it made, also a cancelled one, so a customer who comes back would get no new one.
 
 Also `intervalCount` (every 2 weeks), `startsAt` (a later start, up to a year ahead; the first invoice then comes with the event), `endsAfter` (a number of periods) or `endsAt`, `paymentWindowMinutes` (how long each period invoice stays payable, shorter than one period) and `returnUrl`. Read one with `$stablevoy->subscriptions()->get($id)`, which gives the subscription and its last 24 `periods` with their invoices, or walk them with `$stablevoy->subscriptions()->all(new SubscriptionFilter($status, $externalReference, $createdFrom))`.
 
@@ -206,7 +208,7 @@ $waiting = $created->refund->status === RefundStatus::AWAITING_ADDRESS;
 
 With no request the whole confirmed amount is refunded. The amount is a decimal string and goes with its currency; `network`, `token` and `refundAddress` pick the payment and the wallet when you know them.
 
-`refunds()->list($invoiceId)` gives the refunds of an invoice and, per network and token, what is still left to refund. `refunds()->get($id)` reads one, `refunds()->cancel($id)` withdraws one whose transfer was not seen yet, so the amount can be refunded again, and `refunds()->newLink($id)` makes a new buyer link when the old one was lost. An invoice also carries `$refundedAmount` and `$fullyRefunded`.
+`refunds()->list($invoiceId)` gives the refunds of an invoice and, per network and token, what is still left to refund. `refunds()->get($id)` reads one, `refunds()->cancel($id)` withdraws one whose transfer was not seen yet, so the amount can be refunded again, and `refunds()->newLink($id)` makes a new buyer link when the old one was lost. A refund also tells which wallets paid the invoice (`$paidFrom`: compare them with `$refundAddress` before you send), when the buyer link was last replaced and by which key (`$linkReplacement`), and the last transaction sent from the dashboard (`$sent`, which may still fail; `$transfer` is the one that counts). An invoice also carries `$refundedAmount` and `$fullyRefunded`.
 
 The webhooks `refund.address_provided`, `refund.completed` and `refund.cancelled` carry the refund in `$event->refund`; `$event->invoice` is null for them, read it with `invoices()->get($event->refund->invoiceId)` when you need it. `RefundEventType::isRefundEvent($event->type)` tells them apart.
 
@@ -337,10 +339,19 @@ try {
 }
 
 if ($event->invoice !== null && $event->invoice->isPaid()) {
-    // Mark the order $event->invoice->externalReference as paid. Use $event->id to handle each event once.
+    // $pdo is your database; save what you give in the same transaction.
+    $order = $pdo->prepare("UPDATE orders SET status = 'paid' WHERE invoice_id = ? AND amount_usd_cents = ? AND status = 'waiting'");
+    $order->execute([$event->invoice->id, $event->invoice->amountUsdCents]);
+    if ($order->rowCount() === 1) {
+        // Give the goods.
+    } else {
+        // Done before, or the amount differs: log it.
+    }
 }
 http_response_code(200);
 ```
+
+Give the goods once per invoice, not once per event. One invoice can send several events with a paid status, each with its own `$event->id`: a buyer who sends more after `invoice.paid` causes `invoice.overpaid`, and `invoice.payment_flagged` reports a transfer to an invoice that keeps its paid status. They can also arrive out of order. `$event->id` only recognises a repeated delivery. Save the `id` and `amountUsdCents` of the invoice with the order when you create it and compare both here; never find the order by `externalReference` alone, which is free text and not unique. `isPaid()` is also true for `paid_late`, when the money came after the invoice had ended: decide yourself whether to deliver or refund.
 
 In Laravel the same check is `$verifier->verify($request->getContent(), $request->header('X-Stablevoy-Signature', ''))`.
 
@@ -374,6 +385,8 @@ if (KeyFormat::checkApiKey($input) === KeyCheck::Mistyped) {
 
 Every exception implements `Stablevoy\Exception\StablevoyException`. API errors are `ApiException` with the HTTP status, a stable `errorCode`, a readable `detail` and a link to the [error catalog](https://stablevoy.com/docs/api/errors/); the ones you may want to handle on their own are `AuthenticationException`, `ValidationException` (with `issues`), `NotFoundException`, `RateLimitedException` and `MaintenanceException`. `TransportException` means no answer at all.
 
+The exceptions, `print_r()`, `var_dump()` and `serialize()` do not give the API key away; for the arguments in a stack trace that needs PHP 8.2, or `zend.exception_ignore_args` on, as it is in the production `php.ini`. `var_export()` of the client or the webhook verifier does, and PHP has no way to close it: never log them that way.
+
 Reads, and creates that carry an idempotency key, are retried on rate limits, maintenance, gateway errors while the API restarts (502, 504, 520 to 524) and failed connections, at most twice and only for waits of up to 10 seconds. Anything longer reaches you with `retryAfterSeconds`, so a request never hangs. Change it with `ClientOptions`:
 
 ```php
@@ -391,7 +404,7 @@ Every attempt is limited to 30 seconds, from connecting to the last byte of the 
 $stablevoy = Client::create($apiKey, timeoutSeconds: 10);
 ```
 
-An answer over 256 MiB is refused with a `TransportException` and not requested again.
+An answer over 16 MiB, or an export over 256 MiB, is refused with a `TransportException` and not requested again.
 
 ## Your own HTTP client
 
@@ -399,7 +412,7 @@ An answer over 256 MiB is refused with a `TransportException` and not requested 
 $stablevoy = Client::fromPsr($apiKey, $psr18Client, $requestFactory, $streamFactory);
 ```
 
-Then the timeout and the largest answer are your client's settings. Set a timeout: Guzzle, for example, waits forever by default (`new GuzzleHttp\Client(['timeout' => 30, 'connect_timeout' => 10])`).
+Then the timeout and the largest answer are your client's settings. Set a timeout: Guzzle, for example, waits forever by default (`new GuzzleHttp\Client(['timeout' => 30, 'connect_timeout' => 10])`). The exception of your client holds the request with the API key, so `getPrevious()` gives an `HttpClientException` with its class and message instead.
 
 ## Questions and bugs
 

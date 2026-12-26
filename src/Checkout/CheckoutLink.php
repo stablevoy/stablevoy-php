@@ -7,13 +7,15 @@ namespace Stablevoy\Checkout;
 use Stablevoy\Exception\PayoutMismatchException;
 use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Model\CreatedInvoice;
+use Stablevoy\Model\DepositAddress;
 use Stablevoy\Model\InvoiceFields;
 use Stablevoy\Webhook\WebhookEvent;
 
 /**
  * Builds the payment link of a new invoice, or of the period invoice of a subscription event, with the shop's payout anchor. The link is built from the configured site and
  * the invoice id, never taken from the answer as it is: a checkoutUrl of another site is refused, so a lying answer cannot
- * send the buyer elsewhere. Networks whose wallet the anchor does not name are reported; with none left it throws.
+ * send the buyer elsewhere. Networks whose wallet the anchor does not name, or on Tron whose address is not that wallet, are
+ * reported; with none left it throws.
  */
 final class CheckoutLink
 {
@@ -45,6 +47,15 @@ final class CheckoutLink
         return $this->build($event->invoice, $event->checkoutUrl, $anchor);
     }
 
+    /**
+     * Only an EVM network has a deposit address of its own, a contract that pays out to payoutAddress. On Tron the buyer pays
+     * the payout wallet itself, so any other address there is not the merchant's, whatever payoutAddress says.
+     */
+    private static function leadsToPayout(DepositAddress $deposit): bool
+    {
+        return (PayoutAnchor::isEvmAddress($deposit->address) && PayoutAnchor::isEvmAddress($deposit->payoutAddress)) || $deposit->address === $deposit->payoutAddress;
+    }
+
     private function build(InvoiceFields $invoice, string $checkoutUrl, PayoutAnchor $anchor): AnchoredLink
     {
         if (!str_starts_with($checkoutUrl, $this->siteUrl . '/')) {
@@ -53,9 +64,10 @@ final class CheckoutLink
         $mismatched = [];
         $wallets = [];
         foreach ($invoice->depositAddresses as $address) {
-            if (!$anchor->accepts($address->payoutAddress)) {
+            $confirmed = $anchor->accepts($address->payoutAddress);
+            if (!$confirmed || !self::leadsToPayout($address)) {
                 $mismatched[] = $address->network;
-                $wallets[] = "{$address->network}: {$address->payoutAddress}";
+                $wallets[] = $address->network . ': ' . ($confirmed ? $address->address : $address->payoutAddress);
             }
         }
         if ($invoice->depositAddresses !== [] && count($mismatched) === count($invoice->depositAddresses)) {

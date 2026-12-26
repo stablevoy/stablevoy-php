@@ -95,12 +95,12 @@ final class HttpTransport implements Transport
             } catch (NetworkExceptionInterface $e) {
                 $wait = $retryable ? $this->retries->waitBefore($attempt, null) : null;
                 if ($wait === null) {
-                    throw new TransportException('Cannot reach the Stablevoy API: ' . $e->getMessage(), 0, $e);
+                    throw new TransportException('Cannot reach the Stablevoy API: ' . $e->getMessage(), 0, self::withoutKey($e, $request));
                 }
                 $this->sleeper->sleep($wait);
                 continue;
             } catch (ClientExceptionInterface $e) {
-                throw new TransportException('The HTTP client could not send the request: ' . $e->getMessage(), 0, $e);
+                throw new TransportException('The HTTP client could not send the request: ' . $e->getMessage(), 0, self::withoutKey($e, $request));
             }
             $status = $response->getStatusCode();
             if ($status >= 200 && $status < 300) {
@@ -113,6 +113,12 @@ final class HttpTransport implements Transport
             }
             $this->sleeper->sleep($wait);
         }
+    }
+
+    /** What the exception of a failed call may chain: the built-in client already leaves the key out, any other client may not. */
+    private static function withoutKey(#[\SensitiveParameter] ClientExceptionInterface $e, #[\SensitiveParameter] RequestInterface $request): ClientExceptionInterface
+    {
+        return $e instanceof CurlNetworkException || $e instanceof CurlRequestException ? $e : new HttpClientException($e, $request);
     }
 
     /**

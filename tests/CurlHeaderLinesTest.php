@@ -19,6 +19,17 @@ final class CurlHeaderLinesTest extends TestCase
         self::assertSame([['retry-after', '3'], ['Set-Cookie', 'a=1'], ['Set-Cookie', 'b=2']], $lines->headers());
     }
 
+    public function testIsCompleteOnlyAfterTheEmptyLineOfTheFinalAnswer(): void
+    {
+        $lines = new CurlHeaderLines();
+        $seen = [];
+        foreach (["HTTP/1.1 100 Continue\r\n", "\r\n", "HTTP/1.1 200 OK\r\n", "A: b\r\n", "\r\n", "X-Trailer: late\r\n"] as $line) {
+            $lines->add($line);
+            $seen[] = $lines->isComplete();
+        }
+        self::assertSame([false, true, false, false, true, true], $seen);
+    }
+
     public function testKeepsAValueWithAColonWhole(): void
     {
         $lines = new CurlHeaderLines();

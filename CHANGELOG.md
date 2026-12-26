@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.3.0
+
+Security fixes and new refund fields. Updating is recommended for every shop.
+
+- Read this if your webhook handler adds a balance or sends a key: one invoice can send several events with a paid status (`invoice.paid`, then `invoice.overpaid` when the buyer sends more, and `invoice.payment_flagged`), each with its own `$event->id`. Give the goods once per `$event->invoice->id`, not once per event. The README example and the comment of `WebhookEvent` say so and show how.
+- `CheckoutLink` reports a Tron network as mismatched when its address is not the payout wallet itself, and throws `PayoutMismatchException` when no other network is left. On Tron the buyer pays that wallet directly, so another address there is never right.
+- With your own PSR-18 client, `getPrevious()` of a `TransportException` is now an `HttpClientException` with the class, message and code of your client's exception. That exception itself holds the request with the API key, so an error tracker could store the key.
+- An answer whose connection broke inside the headers is a `TransportException`, and is retried where a repeat is safe. It was taken for a complete, empty answer.
+- An export without its header row is refused with `UnexpectedResponseException` instead of being returned as an empty string.
+- Answers and events are read by one strict rule, the same in the Node, PHP and Python SDKs: counts and amounts are whole and not negative, a date has seconds and a time zone and is a day that exists (an empty date was read as the current time), and a signature in the webhook header is exactly 64 hex characters.
+- An answer over 16 MiB is refused. Exports keep their limit of 256 MiB.
+- `createdFrom` and `createdTo` with a day that does not exist, such as 2026-02-31, are refused before a request.
+- `Refund` gains `$paidFrom`, `$linkReplacement` and `$sent`, the last constructor arguments with null as the default, with the classes `RefundLinkReplacement` and `RefundSending`. They are null in a webhook event recorded before the API sent them.
+- The Composer package no longer contains development files.
+
 ## 2.2.2
 
 - `KeyFormat::checkApiKey()` and `checkWebhookSecret()` answer `KeyCheck::Mistyped` for an older key or secret (`sk_live_`, `sk_test_`, `whsec_`) with a space, a line break or a character outside printable ASCII inside. They answered `Ok`, although the client and the webhook verifier refuse such a value.

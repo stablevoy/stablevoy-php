@@ -29,7 +29,7 @@ final class Payment
             $f->string('network'),
             $f->int('amountDueUsdCents'),
             $f->string('token'),
-            $f->string('amount'),
+            $f->amount('amount'),
             $f->string('txHash'),
             $f->string('status'),
             $f->string('screeningStatus'),

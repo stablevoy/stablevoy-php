@@ -14,6 +14,11 @@ use Stablevoy\Exception\UnexpectedResponseException;
  */
 final class Fields
 {
+    /** 2^53 - 1: a larger number cannot be read exactly in every language the API has a library for, and the API sends none. */
+    private const MAX_COUNT = 9_007_199_254_740_991;
+    /** An ISO 8601 moment with seconds and a zone, the only form the API sends. DateTimeImmutable reads much more: '' and 'now' are the current time. */
+    private const MOMENT = '/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/D';
+
     /**
      * @param array<mixed> $data
      */
@@ -51,20 +56,24 @@ final class Fields
         return $value;
     }
 
+    /** A whole number, 0 or more. */
     public function int(string $key): int
     {
-        $value = $this->value($key);
-        if (!is_int($value)) {
-            throw $this->wrong($key, 'an integer');
-        }
-        return $value;
+        return self::count($this->value($key)) ?? throw $this->wrong($key, 'a whole number, 0 or more');
     }
 
     public function nullableInt(string $key): ?int
     {
         $value = $this->value($key);
-        if ($value !== null && !is_int($value)) {
-            throw $this->wrong($key, 'an integer or null');
+        return $value === null ? null : self::count($value) ?? throw $this->wrong($key, 'a whole number, 0 or more, or null');
+    }
+
+    /** An amount in the smallest unit of a token, sent as text because it can be larger than a number holds. */
+    public function amount(string $key): string
+    {
+        $value = $this->string($key);
+        if (preg_match('/^[0-9]+$/D', $value) !== 1) {
+            throw $this->wrong($key, 'an amount in digits');
         }
         return $value;
     }
@@ -178,11 +187,19 @@ final class Fields
 
     private function parseDate(string $key, string $value): \DateTimeImmutable
     {
-        try {
-            return new \DateTimeImmutable($value);
-        } catch (\Exception) {
-            throw $this->wrong($key, 'an ISO 8601 date');
+        if (preg_match(self::MOMENT, $value, $part) !== 1 || !UtcDay::isValid($part[1])) {
+            throw $this->wrong($key, 'an ISO 8601 date with a time zone');
         }
+        return new \DateTimeImmutable($value);
+    }
+
+    /** Counts and amounts only. JSON does not tell 1999 from 1999.0, so a whole number written either way is the same one. */
+    private static function count(mixed $value): ?int
+    {
+        if (is_float($value) && floor($value) === $value && abs($value) <= self::MAX_COUNT) {
+            $value = (int) $value;
+        }
+        return is_int($value) && $value >= 0 && $value <= self::MAX_COUNT ? $value : null;
     }
 
     private function wrong(string $key, string $expected): UnexpectedResponseException

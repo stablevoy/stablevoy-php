@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Stablevoy\Tests;
 
 use Nyholm\Psr7\Response;
+use Stablevoy\Exception\UnexpectedResponseException;
 use Stablevoy\Exception\ValidationException;
 use Stablevoy\Tests\Support\ApiTestCase;
 
@@ -51,6 +52,19 @@ final class ExportsTest extends ApiTestCase
             }
         }
         self::assertSame([], $this->http->requests);
+    }
+
+    public function testRefusesAFileWithoutItsHeaderRow(): void
+    {
+        foreach (['', "\xEF\xBB\xBF"] as $empty) {
+            $client = $this->client(new Response(200, ['Content-Type' => 'text/csv'], $empty));
+            try {
+                $client->exports()->transactions('2026-11-01', '2026-11-30');
+                self::fail('Expected a refusal');
+            } catch (UnexpectedResponseException $e) {
+                self::assertSame('The API answered with an empty file, without even its header row', $e->getMessage());
+            }
+        }
     }
 
     public function testPassesOnTheRefusalOfATooLongPeriod(): void

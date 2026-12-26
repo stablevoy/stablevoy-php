@@ -43,7 +43,7 @@ final class UnmatchedTransfer
             $f->string('fromAddress'),
             $f->string('txHash'),
             $f->string('tokenSymbol'),
-            $f->string('amountUsdMicros'),
+            $f->amount('amountUsdMicros'),
             $f->date('detectedAt'),
             $f->string('explorerTxUrl'),
             $f->int('sharedWithStores'),

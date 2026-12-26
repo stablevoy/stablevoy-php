@@ -43,9 +43,9 @@ final class InvoiceSummary
             $invoices->int('count'),
             $counts,
             $f->int('invoicedUsdCents'),
-            $f->string('receivedUsdMicros'),
+            $f->amount('receivedUsdMicros'),
             $byNetwork,
-            $f->string('shortfallUsdMicros'),
+            $f->amount('shortfallUsdMicros'),
             $f->int('shortfallInvoiceCount'),
         );
     }

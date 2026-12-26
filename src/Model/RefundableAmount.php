@@ -19,6 +19,6 @@ final class RefundableAmount
 
     public static function fromFields(Fields $f): self
     {
-        return new self($f->string('network'), $f->string('token'), $f->int('tokenDecimals'), $f->string('confirmed'), $f->string('remaining'));
+        return new self($f->string('network'), $f->string('token'), $f->int('tokenDecimals'), $f->amount('confirmed'), $f->amount('remaining'));
     }
 }

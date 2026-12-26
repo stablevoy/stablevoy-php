@@ -15,7 +15,7 @@ final class SubscriptionFilter
         /** Created on or after this UTC day, YYYY-MM-DD. */
         public readonly ?string $createdFrom = null,
     ) {
-        if ($createdFrom !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $createdFrom) !== 1) {
+        if ($createdFrom !== null && !UtcDay::isValid($createdFrom)) {
             throw new \InvalidArgumentException('createdFrom must be a date as YYYY-MM-DD');
         }
         if ($externalReference !== null) {

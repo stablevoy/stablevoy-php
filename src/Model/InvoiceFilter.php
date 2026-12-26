@@ -10,8 +10,6 @@ namespace Stablevoy\Model;
  */
 final class InvoiceFilter
 {
-    private const DAY = '/^\d{4}-\d{2}-\d{2}$/D';
-
     public function __construct(
         /** See InvoiceStatus. */
         public readonly ?string $status = null,
@@ -22,7 +20,7 @@ final class InvoiceFilter
         public readonly ?string $search = null,
     ) {
         foreach (['createdFrom' => $createdFrom, 'createdTo' => $createdTo] as $name => $day) {
-            if ($day !== null && preg_match(self::DAY, $day) !== 1) {
+            if ($day !== null && !UtcDay::isValid($day)) {
                 throw new \InvalidArgumentException("$name must be a date as YYYY-MM-DD");
             }
         }

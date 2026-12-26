@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Stablevoy\Exception\SignatureException;
 use Stablevoy\Tests\Support\FixedClock;
 use Stablevoy\Tests\Support\OpenApi;
+use Stablevoy\Tests\Support\Vectors;
 use Stablevoy\Webhook\Verifier;
 
 /** The vectors in tests/Fixtures/webhook-vectors.json were signed by the API's own TypeScript signer. */
@@ -116,6 +117,41 @@ final class WebhookVerifierTest extends TestCase
         $this->expectException(SignatureException::class);
         $this->expectExceptionMessage($reason);
         (new Verifier($secret, 300, new FixedClock($now)))->verify($body, $header);
+    }
+
+    public function testReadsTheHeaderByTheRuleOfEverySdk(): void
+    {
+        $case = $this->vectors['cases'][0];
+        $verifier = new Verifier($this->vectors['secret'], 300, new FixedClock($case['timestamp']));
+        foreach (Vectors::texts('headers', 'accepted') as $header) {
+            self::assertSame('invoice.paid', $verifier->verify($case['body'], $header)->type, $header);
+        }
+        foreach (Vectors::texts('headers', 'refused') as $header) {
+            try {
+                $verifier->verify($case['body'], $header);
+            } catch (SignatureException) {
+                continue;
+            }
+            self::fail('Accepted: ' . $header);
+        }
+    }
+
+    public function testRefusesASignedBodyThatIsNotStrictJson(): void
+    {
+        $bodies = Vectors::section('bodies')['refusedBase64'];
+        self::assertIsArray($bodies);
+        self::assertNotSame([], $bodies);
+        $verifier = new Verifier($this->vectors['secret'], 300, new FixedClock(1000));
+        foreach ($bodies as $name => $encoded) {
+            self::assertIsString($encoded);
+            $body = (string) base64_decode($encoded, true);
+            try {
+                $verifier->verify($body, 't=1000,v1=' . hash_hmac('sha256', '1000.' . $body, $this->vectors['secret']));
+            } catch (SignatureException) {
+                continue;
+            }
+            self::fail('Accepted: ' . $name);
+        }
     }
 
     public function testAcceptsAnyOfSeveralSignatures(): void

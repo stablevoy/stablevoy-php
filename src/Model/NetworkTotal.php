@@ -18,6 +18,6 @@ final class NetworkTotal
 
     public static function fromFields(Fields $f): self
     {
-        return new self($f->string('network'), $f->string('token'), $f->int('payments'), $f->string('receivedUsdMicros'));
+        return new self($f->string('network'), $f->string('token'), $f->int('payments'), $f->amount('receivedUsdMicros'));
     }
 }

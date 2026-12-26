@@ -98,19 +98,56 @@ final class CurlHttpClientTest extends TestCase
         $client->platform()->networks();
     }
 
-    public function testRefusesALargerAnswerThanAllowedAndDoesNotAskAgain(): void
+    /** @return iterable<string, array{\Closure(Client): mixed, int}> */
+    public static function tooLarge(): iterable
+    {
+        yield 'json' => [static fn(Client $client): mixed => $client->platform()->pricing(), 16_777_216];
+        yield 'csv file' => [static fn(Client $client): mixed => $client->exports()->transactions('2026-11-01', '2026-11-30'), 268_435_456];
+    }
+
+    /** @param \Closure(Client): mixed $call */
+    #[DataProvider('tooLarge')]
+    public function testRefusesALargerAnswerThanAllowedAndDoesNotAskAgain(\Closure $call, int $limit): void
     {
         $before = ini_set('memory_limit', '-1');
         $sleeper = new RecordingSleeper();
         try {
-            Client::create('sk_test_key', new ClientOptions(self::$url, new RetryPolicy(), $sleeper, null))->platform()->pricing();
+            $call(Client::create('sk_test_key', new ClientOptions(self::$url, new RetryPolicy(), $sleeper, null)));
             self::fail('The answer was accepted');
         } catch (TransportException $e) {
-            self::assertStringContainsString('The answer has more than 268435456 bytes', $e->getMessage());
+            self::assertStringContainsString('The answer has more than ' . $limit . ' bytes', $e->getMessage());
             self::assertInstanceOf(CurlRequestException::class, $e->getPrevious());
             self::assertSame([], $sleeper->slept);
         } finally {
             ini_set('memory_limit', (string) $before);
+        }
+    }
+
+    public function testTakesAFileLargerThanAJsonAnswerMayBe(): void
+    {
+        $client = Client::create('sk_test_key', ClientOptions::standard(self::$url));
+        self::assertSame(CurlHttpClient::MAX_JSON_BYTES + 1, strlen($client->exports()->invoices('2026-11-01', '2026-11-30')));
+    }
+
+    public function testAnAnswerCutInsideItsHeadersIsNotAWholeOne(): void
+    {
+        $server = proc_open([PHP_BINARY, __DIR__ . '/Support/raw-server.php'], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+        self::assertIsResource($server);
+        try {
+            $url = 'http://' . trim((string) fgets($pipes[1]));
+            $factory = new Psr17Factory();
+            $http = new CurlHttpClient($factory, $factory);
+            self::assertSame('[]', (string) $http->sendRequest($factory->createRequest('GET', $url . '/whole'))->getBody());
+            try {
+                $http->sendRequest($factory->createRequest('GET', $url . '/cut')->withHeader('Authorization', 'Bearer sk_live_hidden'));
+                self::fail('The cut answer was accepted');
+            } catch (CurlNetworkException $e) {
+                self::assertSame(['The connection broke inside the headers of the answer', CURLE_PARTIAL_FILE], [$e->getMessage(), $e->getCode()]);
+                self::assertFalse($e->getRequest()->hasHeader('Authorization'));
+            }
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
         }
     }
 

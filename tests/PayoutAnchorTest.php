@@ -19,7 +19,7 @@ final class PayoutAnchorTest extends TestCase
     private const TRON = 'TJRabPrwbZy45sbavfcjinPJC18kjpRTv8';
 
     /** The documented answer of POST /v1/invoices, with the payout wallets set per network. */
-    private static function created(string $evmPayout, ?string $tronPayout = null, ?string $checkoutUrl = null): CreatedInvoice
+    private static function created(string $evmPayout, ?string $tronPayout = null, ?string $checkoutUrl = null, ?string $tronAddress = null): CreatedInvoice
     {
         $example = OpenApi::example('POST', '/v1/invoices', 201);
         self::assertIsArray($example['depositAddresses']);
@@ -27,7 +27,7 @@ final class PayoutAnchorTest extends TestCase
         self::assertIsArray($first);
         $addresses = [array_merge($first, ['network' => 'base', 'payoutAddress' => $evmPayout])];
         if ($tronPayout !== null) {
-            $addresses[] = array_merge($first, ['network' => 'tron', 'address' => $tronPayout, 'payoutAddress' => $tronPayout]);
+            $addresses[] = array_merge($first, ['network' => 'tron', 'address' => $tronAddress ?? $tronPayout, 'payoutAddress' => $tronPayout]);
         }
         $example['depositAddresses'] = $addresses;
         if ($checkoutUrl !== null) {
@@ -76,6 +76,16 @@ final class PayoutAnchorTest extends TestCase
         $this->expectException(PayoutMismatchException::class);
         $this->expectExceptionMessage('base: 0x' . str_repeat('99', 20));
         (new CheckoutLink())->for(self::created('0x' . str_repeat('99', 20)), new PayoutAnchor(evm: self::EVM));
+    }
+
+    public function testReportsATronAddressThatIsNotThePayoutWalletItself(): void
+    {
+        $elsewhere = 'TN3W4H6rK2ce4vX9YnFQHwKENnHjoxb3m9';
+        $partly = (new CheckoutLink())->for(self::created(self::EVM, self::TRON, tronAddress: $elsewhere), new PayoutAnchor(self::EVM, self::TRON));
+        self::assertSame(['tron'], $partly->mismatchedNetworks);
+        $this->expectException(PayoutMismatchException::class);
+        $this->expectExceptionMessage('tron: ' . $elsewhere);
+        (new CheckoutLink())->for(self::created('0x' . str_repeat('99', 20), self::TRON, tronAddress: $elsewhere), new PayoutAnchor(self::EVM, self::TRON));
     }
 
     public function testRefusesAPaymentLinkOfAnotherSite(): void

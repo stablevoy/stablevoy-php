@@ -249,7 +249,7 @@ final class ErrorsAndRetriesTest extends ApiTestCase
     public function testNamesTheFieldOfAnAnswerItCannotRead(): void
     {
         $this->expectException(UnexpectedResponseException::class);
-        $this->expectExceptionMessage('limits.maxInvoiceUsdCents is not an integer');
+        $this->expectExceptionMessage('limits.maxInvoiceUsdCents is not a whole number, 0 or more');
         $this->client(self::json(200, ['minInvoiceUsdCents' => 500, 'maxInvoiceUsdCents' => '1000']))->platform()->limits();
     }
 }

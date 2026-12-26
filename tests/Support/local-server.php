@@ -29,10 +29,12 @@ switch ($path) {
             usleep(20_000);
         }
         break;
-    case '/huge':
     case '/v1/pricing':
-        // One byte more than CurlHttpClient takes, without announcing the length.
-        for ($i = 0; $i < 256; $i++) {
+    case '/v1/exports/invoices.csv':
+    case '/v1/exports/transactions.csv':
+        // One byte more than CurlHttpClient takes as JSON, or for the last one as a file, without announcing the length.
+        $megabytes = $path === '/v1/exports/transactions.csv' ? 256 : 16;
+        for ($i = 0; $i < $megabytes; $i++) {
             echo str_repeat(' ', 1024 * 1024);
             flush();
         }

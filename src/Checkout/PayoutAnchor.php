@@ -21,12 +21,18 @@ final class PayoutAnchor
         if ($evm === null && $tron === null) {
             throw new \InvalidArgumentException('A payout anchor names at least one wallet (evm or tron)');
         }
-        if ($evm !== null && preg_match(self::EVM, $evm) !== 1) {
+        if ($evm !== null && !self::isEvmAddress($evm)) {
             throw new \InvalidArgumentException('The EVM payout wallet must be an address like 0x followed by 40 hex characters');
         }
         if ($tron !== null && preg_match(self::TRON, $tron) !== 1) {
             throw new \InvalidArgumentException('The Tron payout wallet must be a Base58 address starting with T');
         }
+    }
+
+    /** @internal */
+    public static function isEvmAddress(string $address): bool
+    {
+        return preg_match(self::EVM, $address) === 1;
     }
 
     /** The part after # of the payment link: payout=evm:0x...;tron:T... */
@@ -48,7 +54,7 @@ final class PayoutAnchor
      */
     public function accepts(string $payoutAddress): bool
     {
-        if (preg_match(self::EVM, $payoutAddress) === 1) {
+        if (self::isEvmAddress($payoutAddress)) {
             return $this->evm !== null && strtolower($this->evm) === strtolower($payoutAddress);
         }
         if (preg_match(self::TRON, $payoutAddress) === 1) {

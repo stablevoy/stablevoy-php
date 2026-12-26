@@ -38,6 +38,28 @@ final class RefundsTest extends ApiTestCase
         self::assertEquals(new \DateTimeImmutable('2026-12-12T10:00:00.000Z'), $refund->createdAt);
     }
 
+    public function testReadsWhoPaidTheLastLinkAndTheLastTransactionSent(): void
+    {
+        $answer = OpenApi::example('POST', '/v1/invoices/{invoiceId}/refunds', 201);
+        self::assertIsArray($answer['refund']);
+        $refund = $this->client(self::json(200, [
+            'paidFrom' => [self::BUYER],
+            'linkReplacement' => ['at' => '2026-12-26T09:00:00.000Z', 'apiKeyName' => null],
+            'sent' => ['txHash' => '0xabc', 'at' => '2026-12-26T10:00:00.000Z', 'explorerUrl' => 'https://basescan.org/tx/0xabc'],
+        ] + $answer['refund']))->refunds()->get(self::REFUND_ID);
+        self::assertSame([self::BUYER], $refund->paidFrom);
+        self::assertSame(['2026-12-26T09:00:00+00:00', null], [$refund->linkReplacement?->at->format(DATE_ATOM), $refund->linkReplacement?->apiKeyName]);
+        self::assertSame(['0xabc', '2026-12-26T10:00:00+00:00', 'https://basescan.org/tx/0xabc'], [$refund->sent?->txHash, $refund->sent?->at->format(DATE_ATOM), $refund->sent?->explorerUrl]);
+    }
+
+    public function testReadsARefundRecordedBeforeTheApiSentThoseFields(): void
+    {
+        $answer = OpenApi::example('POST', '/v1/invoices/{invoiceId}/refunds', 201);
+        self::assertIsArray($answer['refund']);
+        $refund = $this->client(self::json(200, array_diff_key($answer['refund'], ['paidFrom' => 1, 'linkReplacement' => 1, 'sent' => 1])))->refunds()->get(self::REFUND_ID);
+        self::assertSame([null, null, null], [$refund->paidFrom, $refund->linkReplacement, $refund->sent]);
+    }
+
     public function testSendsAnEmptyBodyForAFullRefund(): void
     {
         $client = $this->client(self::json(201, OpenApi::example('POST', '/v1/invoices/{invoiceId}/refunds', 201)));

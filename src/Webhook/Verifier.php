@@ -17,6 +17,10 @@ use Stablevoy\Time\SystemClock;
  */
 final class Verifier
 {
+    /** The two parts of the header that count, each whole: a part of another form is passed over, as a future version may add one. */
+    private const TIMESTAMP_PART = '/^[ \t]*t=([0-9]{1,12})[ \t]*$/D';
+    private const SIGNATURE_PART = '/^[ \t]*v1=([0-9a-f]{64})[ \t]*$/D';
+
     private readonly SecretText $secret;
 
     /**
@@ -76,11 +80,10 @@ final class Verifier
         $timestamp = null;
         $signatures = [];
         foreach (explode(',', $header) as $part) {
-            [$key, $value] = array_pad(explode('=', trim($part), 2), 2, '');
-            if ($key === 't' && ctype_digit($value)) {
-                $timestamp = (int) $value;
-            } elseif ($key === 'v1' && $value !== '') {
-                $signatures[] = $value;
+            if (preg_match(self::TIMESTAMP_PART, $part, $time) === 1) {
+                $timestamp = (int) $time[1];
+            } elseif (preg_match(self::SIGNATURE_PART, $part, $signature) === 1) {
+                $signatures[] = $signature[1];
             }
         }
         if ($timestamp === null || $signatures === []) {
