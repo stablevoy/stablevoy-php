@@ -37,6 +37,9 @@ class ApiException extends \RuntimeException implements StablevoyException
     /** A list or summary filter the API refuses, such as a summary range longer than 92 days or one that ends before it starts. */
     public const INVALID_INVOICE_FILTER = 'invalid_invoice_filter';
 
+    /** Stores::sendTestWebhook() for a store without a webhook URL. */
+    public const WEBHOOK_NOT_CONFIGURED = 'webhook_not_configured';
+
     /**
      * @param list<array{path: string, message: string}> $issues the fields a validation error names
      */

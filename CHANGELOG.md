@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0
+
+- `Stores::sendTestWebhook($storeId)` sends a test event to your webhook URL and returns its id, and `Stores::webhookEvent($storeId, $eventId)` returns the event with every delivery attempt: the HTTP status your endpoint answered, the error and the time it took (`WebhookEventRecord`, `WebhookDeliveryAttempt`). With the API key of the store, so a shop can check by itself that events reach it.
+- `ApiException::WEBHOOK_NOT_CONFIGURED`: the store has no webhook URL to test.
+- The bundled OpenAPI snapshot is refreshed.
+- Dev dependencies: phpunit 12.5.51. Not taken: guzzle 8.9.1, phpunit 12.5.52 and php-code-coverage 12.5.12 (released less than 3 days ago).
+
 ## 2.3.0
 
 Security fixes and new refund fields. Updating is recommended for every shop.

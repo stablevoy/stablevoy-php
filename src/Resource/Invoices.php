@@ -35,7 +35,7 @@ final class Invoices
 
     public function get(string $invoiceId): Invoice
     {
-        self::checkId($invoiceId);
+        UuidCheck::check($invoiceId, 'An invoice id is a UUID');
         return Invoice::fromFields(Fields::of($this->transport->get('/v1/invoices/' . $invoiceId), 'invoice'));
     }
 
@@ -47,7 +47,7 @@ final class Invoices
      */
     public function cancel(string $invoiceId): Invoice
     {
-        self::checkId($invoiceId);
+        UuidCheck::check($invoiceId, 'An invoice id is a UUID');
         return Invoice::fromFields(Fields::of($this->transport->post('/v1/invoices/' . $invoiceId . '/cancel', []), 'invoice'));
     }
 
@@ -97,7 +97,7 @@ final class Invoices
      */
     public function checkoutTrail(string $invoiceId): CheckoutTrail
     {
-        self::checkId($invoiceId);
+        UuidCheck::check($invoiceId, 'An invoice id is a UUID');
         return CheckoutTrail::fromFields(Fields::of($this->transport->get("/v1/invoices/$invoiceId/checkout-trail"), 'checkoutTrail'));
     }
 
@@ -114,13 +114,5 @@ final class Invoices
             yield from $page->items;
             $cursor = $page->nextCursor;
         } while ($cursor !== null);
-    }
-
-    // Ids are UUIDs; anything else (such as "..") could make the request reach another path with your key.
-    private static function checkId(string $invoiceId): void
-    {
-        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', $invoiceId) !== 1) {
-            throw new \InvalidArgumentException('An invoice id is a UUID, like 7c3360b5-e8cc-4775-8a13-7324d4f1296e');
-        }
     }
 }

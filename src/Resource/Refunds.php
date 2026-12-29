@@ -27,7 +27,7 @@ final class Refunds
      */
     public function create(string $invoiceId, CreateRefund $request = new CreateRefund(), ?string $idempotencyKey = null): CreatedRefund
     {
-        self::checkId($invoiceId, 'An invoice id is a UUID');
+        UuidCheck::check($invoiceId, 'An invoice id is a UUID');
         if ($idempotencyKey !== null && preg_match('/^[\x21-\x7e]{1,255}$/D', $idempotencyKey) !== 1) {
             throw new \InvalidArgumentException('The idempotency key must be 1 to 255 printable ASCII characters without spaces, such as your order id and a counter');
         }
@@ -37,35 +37,27 @@ final class Refunds
     /** Every refund of the invoice, oldest first, and what can still be refunded per network and token. */
     public function list(string $invoiceId): InvoiceRefunds
     {
-        self::checkId($invoiceId, 'An invoice id is a UUID');
+        UuidCheck::check($invoiceId, 'An invoice id is a UUID');
         return InvoiceRefunds::fromFields(Fields::of($this->transport->get('/v1/invoices/' . $invoiceId . '/refunds'), 'refunds'));
     }
 
     public function get(string $refundId): Refund
     {
-        self::checkId($refundId);
+        UuidCheck::check($refundId, 'A refund id is a UUID');
         return Refund::fromFields(Fields::of($this->transport->get('/v1/refunds/' . $refundId), 'refund'));
     }
 
     /** Withdraws a refund whose transfer was not seen yet; the amount can be refunded again (refund.cancelled). */
     public function cancel(string $refundId): Refund
     {
-        self::checkId($refundId);
+        UuidCheck::check($refundId, 'A refund id is a UUID');
         return Refund::fromFields(Fields::of($this->transport->post('/v1/refunds/' . $refundId . '/cancel', []), 'refund'));
     }
 
     /** A new buyer link for a refund that waits for the address; the previous link stops working. */
     public function newLink(string $refundId): string
     {
-        self::checkId($refundId);
+        UuidCheck::check($refundId, 'A refund id is a UUID');
         return Fields::of($this->transport->post('/v1/refunds/' . $refundId . '/link', []), 'refund link')->string('refundUrl');
-    }
-
-    // Ids are UUIDs; anything else (such as "..") could make the request reach another path with your key.
-    private static function checkId(string $id, string $what = 'A refund id is a UUID'): void
-    {
-        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', $id) !== 1) {
-            throw new \InvalidArgumentException("$what, like 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
-        }
     }
 }

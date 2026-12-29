@@ -38,7 +38,7 @@ final class Subscriptions
     /** One subscription with its last 24 periods and their invoices, newest first. */
     public function get(string $subscriptionId): SubscriptionDetail
     {
-        self::checkId($subscriptionId);
+        UuidCheck::check($subscriptionId, 'A subscription id is a UUID');
         return SubscriptionDetail::fromFields(Fields::of($this->transport->get('/v1/subscriptions/' . $subscriptionId), 'subscription'));
     }
 
@@ -55,7 +55,7 @@ final class Subscriptions
         }
         $query = ['limit' => $limit];
         if ($cursor !== null) {
-            self::checkId($cursor, 'A cursor is the nextCursor of the previous page');
+            UuidCheck::check($cursor, 'A cursor is the nextCursor of the previous page');
             $query['cursor'] = $cursor;
         }
         $query += $filter?->toQuery() ?? [];
@@ -84,15 +84,7 @@ final class Subscriptions
      */
     public function cancel(string $subscriptionId, bool $atPeriodEnd): SubscriptionDetail
     {
-        self::checkId($subscriptionId);
+        UuidCheck::check($subscriptionId, 'A subscription id is a UUID');
         return SubscriptionDetail::fromFields(Fields::of($this->transport->post('/v1/subscriptions/' . $subscriptionId . '/cancel', ['atPeriodEnd' => $atPeriodEnd]), 'subscription'));
-    }
-
-    // Ids are UUIDs; anything else (such as "..") could make the request reach another path with your key.
-    private static function checkId(string $id, string $what = 'A subscription id is a UUID'): void
-    {
-        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', $id) !== 1) {
-            throw new \InvalidArgumentException("$what, like 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
-        }
     }
 }

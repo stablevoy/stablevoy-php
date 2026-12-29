@@ -11,8 +11,6 @@ use Stablevoy\Model\Fields;
 /** Currencies an invoice can be priced in, and their exchange rates. Read only: a store's own rate is set in the dashboard. */
 final class Currencies
 {
-    private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD';
-
     public function __construct(private readonly Transport $transport) {}
 
     /**
@@ -33,10 +31,7 @@ final class Currencies
      */
     public function forStore(string $storeId): array
     {
-        // Ids are UUIDs; anything else (such as "..") could make the request reach another path with your key.
-        if (preg_match(self::UUID, $storeId) !== 1) {
-            throw new \InvalidArgumentException('A store id is a UUID, like 7c3360b5-e8cc-4775-8a13-7324d4f1296e');
-        }
+        UuidCheck::check($storeId, 'A store id is a UUID');
         return self::parse($this->transport->get("/v1/stores/$storeId/currencies"));
     }
 
