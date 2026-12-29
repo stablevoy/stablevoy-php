@@ -334,7 +334,7 @@ $verifier = Verifier::create($_ENV['STABLEVOY_WEBHOOK_SECRET']);
 try {
     $event = $verifier->verify(file_get_contents('php://input'), $_SERVER['HTTP_X_STABLEVOY_SIGNATURE'] ?? '');
 } catch (SignatureException $e) {
-    http_response_code(400);
+    http_response_code(401);
     exit;
 }
 
@@ -350,6 +350,8 @@ if ($event->invoice !== null && $event->invoice->isPaid()) {
 }
 http_response_code(200);
 ```
+
+Answer 401 when the check fails. A 400 works too, Stablevoy retries both the same way, but with a 401 the delivery log shows at once that the signature was refused.
 
 Give the goods once per invoice, not once per event. One invoice can send several events with a paid status, each with its own `$event->id`: a buyer who sends more after `invoice.paid` causes `invoice.overpaid`, and `invoice.payment_flagged` reports a transfer to an invoice that keeps its paid status. They can also arrive out of order. `$event->id` only recognises a repeated delivery. Save the `id` and `amountUsdCents` of the invoice with the order when you create it and compare both here; never find the order by `externalReference` alone, which is free text and not unique. `isPaid()` is also true for `paid_late`, when the money came after the invoice had ended: decide yourself whether to deliver or refund.
 
